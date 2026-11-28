@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>English Club — Gamification & Leaderboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-hover: #273549;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --gold: #f59e0b;
+      --silver: #cbd5e1;
+      --bronze: #d97706;
+      --grade-a: #10b981;
+      --grade-b: #3b82f6;
+      --grade-c: #eab308;
+      --grade-d: #f97316;
+      --grade-e: #ef4444;
+      --grade-f: #64748b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 4rem;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 1.5rem 1rem;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    .badge-pill {
+      display: inline-block;
+      background: rgba(59, 130, 246, 0.15);
+      color: #60a5fa;
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      padding: 0.25rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-size: 1.85rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin-top: 0.25rem;
+    }
+
+    #demo-notice {
+      display: none;
+      background: rgba(245, 158, 11, 0.15);
+      border: 1px solid var(--gold);
+      color: #fcd34d;
+      padding: 0.75rem 1rem;
+      border-radius: 12px;
+      font-size: 0.85rem;
+      margin-bottom: 1.5rem;
+      text-align: center;
+    }
+
+    .podium-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.85rem;
+      margin-bottom: 2rem;
+      align-items: end;
+    }
+
+    .podium-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.25rem 0.75rem;
+      text-align: center;
+      position: relative;
+      transition: transform 0.2s;
+    }
+
+    .podium-card:hover {
+      transform: translateY(-4px);
+    }
+
+    .podium-1 {
+      order: 2;
+      border-color: var(--gold);
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.14) 0%, var(--card) 100%);
+      padding-top: 1.75rem;
+      padding-bottom: 1.5rem;
+    }
+    .podium-2 {
+      order: 1;
+      border-color: rgba(203, 213, 225, 0.5);
+    }
+    .podium-3 {
+      order: 3;
+      border-color: rgba(217, 119, 6, 0.5);
+    }
+
+    .crown {
+      font-size: 1.6rem;
+      display: block;
+      margin-bottom: 0.25rem;
+    }
+
+    .podium-name {
+      font-weight: 700;
+      font-size: 0.95rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .podium-class {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+    }
+
+    .podium-pts {
+      font-weight: 800;
+      font-size: 1.15rem;
+      color: var(--gold);
+    }
+    .podium-2 .podium-pts { color: var(--silver); }
+    .podium-3 .podium-pts { color: #fb923c; }
+
+    .controls {
+      display: flex;
+      gap: 0.75rem;
+      margin-bottom: 1.25rem;
+      flex-wrap: wrap;
+    }
+
+    .search-box {
+      flex: 1;
+      min-width: 240px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.75rem 1rem;
+      border-radius: 12px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    .search-box:focus {
+      border-color: var(--primary);
+    }
+
+    .filter-select {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.75rem 1rem;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .member-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .member-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1rem 1.25rem;
+      display: grid;
+      grid-template-columns: 42px 1fr auto;
+      gap: 1rem;
+      align-items: center;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .member-card:hover {
+      background: var(--card-hover);
+      border-color: #475569;
+    }
+
+    .rank-num {
+      font-weight: 800;
+      font-size: 1rem;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .member-info h3 {
+      font-size: 1rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .member-meta {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 0.15rem;
+    }
+
+    .progress-wrap {
+      margin-top: 0.5rem;
+      max-width: 340px;
+    }
+
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 0.25rem;
+    }
+
+    .progress-bar {
+      height: 6px;
+      background: #0f172a;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 999px;
+      transition: width 0.4s ease;
+    }
+
+    .score-box {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      text-align: right;
+    }
+
+    .pts-display {
+      font-weight: 800;
+      font-size: 1.05rem;
+    }
+
+    .pts-display span {
+      display: block;
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .grade-badge {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 1.15rem;
+      line-height: 1;
+      color: #fff;
+    }
+
+    .grade-A { background: var(--grade-a); box-shadow: 0 0 16px rgba(16, 185, 129, 0.35); }
+    .grade-B { background: var(--grade-b); }
+    .grade-C { background: var(--grade-c); color: #0f172a; }
+    .grade-D { background: var(--grade-d); }
+    .grade-E { background: var(--grade-e); }
+    .grade-F { background: var(--grade-f); }
+
+    .rules-section {
+      margin-top: 2.5rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.25rem;
+    }
+
+    .rules-section h2 {
+      font-size: 1.05rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .rules-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 0.65rem;
+    }
+
+    .rule-item {
+      background: var(--bg);
+      padding: 0.65rem 0.85rem;
+      border-radius: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.83rem;
+    }
+
+    .rule-pts {
+      font-weight: 800;
+      color: var(--grade-a);
+    }
+
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(4px);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    .modal-backdrop.active {
+      display: flex;
+    }
+
+    .modal-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      max-width: 420px;
+      width: 100%;
+      padding: 1.5rem;
+      position: relative;
+    }
+
+    .close-btn {
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5rem;
+      margin: 1.25rem 0;
+    }
+
+    .stat-box {
+      background: var(--bg);
+      padding: 0.75rem 0.5rem;
+      border-radius: 12px;
+      text-align: center;
+    }
+
+    .stat-box strong {
+      display: block;
+      font-size: 1.15rem;
+      color: var(--text);
+    }
+
+    .stat-box span {
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    @media (max-width: 600px) {
+      .podium-grid { gap: 0.5rem; }
+      .podium-card { padding: 1rem 0.4rem; }
+      .podium-name { font-size: 0.82rem; }
+      .member-card { grid-template-columns: 28px 1fr auto; padding: 0.85rem; gap: 0.65rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <div class="badge-pill">SMKN 3 Pekanbaru</div>
+      <h1>English Club Performance Index (ECPI)</h1>
+      <p>Earn points from attendance, speaking, and games to reach Grade A!</p>
+    </header>
+
+    <div id="demo-notice">
+      ⚠️ <strong>Demo Mode:</strong> Showing sample data. Paste your published Google Sheets CSV URL into the code to load live data.
+    </div>
+
+    <section class="podium-grid" id="podium"></section>
+
+    <div class="controls">
+      <input type="text" id="searchInput" class="search-box" placeholder="Search name, Member ID (e.g. EC-001), or class...">
+      <select id="gradeFilter" class="filter-select">
+        <option value="ALL">All Grades</option>
+        <option value="A">Grade A (Excellent)</option>
+        <option value="B">Grade B (Good)</option>
+        <option value="C">Grade C (Satisfactory)</option>
+        <option value="D">Grade D (Needs Improvement)</option>
+        <option value="E">Grade E (Poor)</option>
+        <option value="F">Grade F (Fail / Inactive)</option>
+      </select>
+    </div>
+
+    <section class="member-list" id="memberList">
+      <p style="text-align:center; color:var(--muted); padding:2rem;">Loading member data...</p>
+    </section>
+
+    <section class="rules-section">
+      <h2>🎯 How to Earn Points & Level Up</h2>
+      <div class="rules-grid">
+        <div class="rule-item"><span>On Time Attendance</span><span class="rule-pts">+10 pts</span></div>
+        <div class="rule-item"><span>Late Attendance</span><span class="rule-pts">+5 pts</span></div>
+        <div class="rule-item"><span>1st Place Game Winner</span><span class="rule-pts">+20 pts</span></div>
+        <div class="rule-item"><span>Active Speaking / Debate</span><span class="rule-pts">+15 pts</span></div>
+        <div class="rule-item"><span>Storytelling / Vocab Challenge</span><span class="rule-pts">+15 pts</span></div>
+        <div class="rule-item"><span>Volunteer / Ice Breaking</span><span class="rule-pts">+10 pts</span></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="profileModal" onclick="closeModal(event)">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <button class="close-btn" onclick="document.getElementById('profileModal').classList.remove('active')">✕</button>
+      <div id="modalContent"></div>
+    </div>
+  </div>
+
+  <script>
+    const GOOGLE_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQbcuAWN9JtvDlNA804Fr7W4FqEuIn72R9BUw3mA5cTie_NQIdEmQmij3cXvLat1T0Ad4EU-IMWpolP/pub?gid=267434318&single=true&output=csv";
+
+    const GRADE_LEVELS = [
+      { grade: "A", label: "Excellent", min: 250, nextMin: null },
+      { grade: "B", label: "Good", min: 180, nextMin: 250 },
+      { grade: "C", label: "Satisfactory", min: 120, nextMin: 180 },
+      { grade: "D", label: "Needs Improvement", min: 60, nextMin: 120 },
+      { grade: "E", label: "Poor", min: 20, nextMin: 60 },
+      { grade: "F", label: "Fail / Inactive", min: 0, nextMin: 20 }
+    ];
+
+    const DUMMY_DATA = [
+      { id: "EC-001", name: "Alya Putri Rahma", memberClass: "XI IPA 2", attendanceCount: 14, attendancePoints: 140, bonusPoints: 135, totalPoints: 275 },
+      { id: "EC-004", name: "Rafi Pratama", memberClass: "X-3", attendanceCount: 13, attendancePoints: 125, bonusPoints: 130, totalPoints: 255 },
+      { id: "EC-002", name: "Nadia Khairunnisa", memberClass: "XI IPS 1", attendanceCount: 13, attendancePoints: 130, bonusPoints: 95, totalPoints: 225 },
+      { id: "EC-007", name: "Dimas Anggara", memberClass: "X-1", attendanceCount: 11, attendancePoints: 105, bonusPoints: 85, totalPoints: 190 },
+      { id: "EC-003", name: "Siti Nurhaliza", memberClass: "XII IPA 1", attendanceCount: 10, attendancePoints: 95, bonusPoints: 50, totalPoints: 145 },
+      { id: "EC-005", name: "Fajar Nugroho", memberClass: "X-5", attendanceCount: 8, attendancePoints: 75, bonusPoints: 20, totalPoints: 95 },
+      { id: "EC-006", name: "Kevin Sanjaya", memberClass: "XI IPA 3", attendanceCount: 4, attendancePoints: 35, bonusPoints: 10, totalPoints: 45 },
+      { id: "EC-008", name: "Bima Sakti", memberClass: "X-2", attendanceCount: 1, attendancePoints: 10, bonusPoints: 0, totalPoints: 10 }
+    ];
+
+    let allMembers = [];
+
+    function formatFirstLastName(fullName) {
+      const cleaned = String(fullName || "")
+        .replace(/[,.;]+/g, " ")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+      if (cleaned.length <= 1) return cleaned[0] || "Unnamed";
+      return `${cleaned[0]} ${cleaned[cleaned.length - 1]}`;
+    }
+
+    function calculateGradeInfo(points) {
+      const pts = Number(points) || 0;
+      for (let i = 0; i < GRADE_LEVELS.length; i++) {
+        const lvl = GRADE_LEVELS[i];
+        if (pts >= lvl.min) {
+          let progressPct = 100;
+          let nextText = "Max Grade Reached! 🏆";
+          if (lvl.nextMin !== null) {
+            const range = lvl.nextMin - lvl.min;
+            const currentInTier = pts - lvl.min;
+            progressPct = Math.min(100, Math.max(5, Math.round((currentInTier / range) * 100)));
+            const needed = lvl.nextMin - pts;
+            const nextGrade = GRADE_LEVELS[i - 1].grade;
+            nextText = `${needed} pts to Grade ${nextGrade}`;
+          }
+          return { ...lvl, progressPct, nextText };
+        }
+      }
+      return { grade: "F", label: "Fail / Inactive", progressPct: 0, nextText: "20 pts to Grade E" };
+    }
+
+    function splitCSVLine(line) {
+      const result = [];
+      let current = "";
+      let inQuotes = false;
+
+      for (let i = 0; i < line.length; i++) {
+        const char = line[i];
+        if (char === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            current += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (char === "," && !inQuotes) {
+          result.push(current.trim());
+          current = "";
+        } else {
+          current += char;
+        }
+      }
+      result.push(current.trim());
+      return result;
+    }
+
+    function parseCSV(text) {
+      const lines = text.trim().split(/\r?\n/).filter(l => l.trim() !== "");
+      if (lines.length < 2) return [];
+      const headers = splitCSVLine(lines[0]);
+
+      return lines.slice(1).map(line => {
+        const clean = splitCSVLine(line);
+        const row = {};
+        headers.forEach((h, idx) => row[h] = clean[idx] || "");
+
+        const totalPoints = Number(row["Total_Points"]) || 0;
+        return {
+          id: row["Member_ID"] || "-",
+          name: row["Full_Name"] || "Unnamed",
+          memberClass: row["Class"] || "-",
+          attendanceCount: Number(row["Total_Attendance"]) || 0,
+          attendancePoints: Number(row["Attendance_Points"]) || 0,
+          bonusPoints: Number(row["Bonus_Points"]) || 0,
+          totalPoints: totalPoints
+        };
+      }).filter(m => m.id !== "-" && m.name !== "Unnamed");
+    }
+
+    async function initApp() {
+      if (!GOOGLE_SHEET_CSV_URL) {
+        document.getElementById("demo-notice").style.display = "block";
+        processMembers(DUMMY_DATA);
+        return;
+      }
+
+      try {
+        const separator = GOOGLE_SHEET_CSV_URL.includes("?") ? "&" : "?";
+        const res = await fetch(`${GOOGLE_SHEET_CSV_URL}${separator}t=${Date.now()}`);
+        const csvText = await res.text();
+        const parsed = parseCSV(csvText);
+        processMembers(parsed);
+      } catch (err) {
+        console.error("Failed to load CSV:", err);
+        document.getElementById("memberList").innerHTML =
+          `<p style="text-align:center; color:#ef4444;">Failed to load data from Google Sheets. Make sure the sheet is published as CSV.</p>`;
+      }
+    }
+
+    function processMembers(data) {
+      allMembers = data
+        .sort((a, b) => b.totalPoints - a.totalPoints)
+        .map((m, idx) => ({
+          ...m,
+          rank: idx + 1,
+          gradeInfo: calculateGradeInfo(m.totalPoints)
+        }));
+
+      renderPodium();
+      renderList();
+    }
+
+    function renderPodium() {
+      const podiumEl = document.getElementById("podium");
+      const top3 = allMembers.slice(0, 3);
+      if (top3.length === 0) return;
+
+      const crowns = ["🥇", "🥈", "🥉"];
+      podiumEl.innerHTML = top3.map((m, i) => `
+        <div class="podium-card podium-${i + 1}" onclick="openModal('${m.id}')" style="cursor:pointer;">
+          <span class="crown">${crowns[i]}</span>
+          <div class="podium-name">${formatFirstLastName(m.name)}</div>
+          <div class="podium-class">${m.memberClass} • Grade ${m.gradeInfo.grade}</div>
+          <div class="podium-pts">${m.totalPoints} pts</div>
+        </div>
+      `).join("");
+    }
+
+    function renderList() {
+      const query = document.getElementById("searchInput").value.toLowerCase();
+      const gradeFilter = document.getElementById("gradeFilter").value;
+      const listEl = document.getElementById("memberList");
+
+      const filtered = allMembers.filter(m => {
+        const displayName = formatFirstLastName(m.name).toLowerCase();
+        const matchText =
+          m.name.toLowerCase().includes(query) ||
+          displayName.includes(query) ||
+          m.id.toLowerCase().includes(query) ||
+          m.memberClass.toLowerCase().includes(query);
+        const matchGrade = gradeFilter === "ALL" || m.gradeInfo.grade === gradeFilter;
+        return matchText && matchGrade;
+      });
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<p style="text-align:center; color:var(--muted); padding:2rem;">No matching members found.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(m => `
+        <div class="member-card" onclick="openModal('${m.id}')">
+          <div class="rank-num">#${m.rank}</div>
+          <div class="member-info">
+            <h3>${formatFirstLastName(m.name)}</h3>
+            <div class="member-meta">${m.id} • ${m.memberClass} • ${m.attendanceCount}x Attended</div>
+            <div class="progress-wrap">
+              <div class="progress-label">
+                <span>${m.gradeInfo.label}</span>
+                <span>${m.gradeInfo.nextText}</span>
+              </div>
+              <div class="progress-bar">
+                <div class="progress-fill" style="width:${m.gradeInfo.progressPct}%; background:var(--grade-${m.gradeInfo.grade.toLowerCase()});"></div>
+              </div>
+            </div>
+          </div>
+          <div class="score-box">
+            <div class="pts-display">${m.totalPoints}<span>PTS</span></div>
+            <div class="grade-badge grade-${m.gradeInfo.grade}">${m.gradeInfo.grade}</div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function openModal(memberId) {
+      const m = allMembers.find(item => item.id === memberId);
+      if (!m) return;
+
+      const qrUrl = `https://quickchart.io/qr?text=${encodeURIComponent(m.id)}&size=150`;
+      document.getElementById("modalContent").innerHTML = `
+        <div style="text-align:center;">
+          <div class="grade-badge grade-${m.gradeInfo.grade}" style="margin:0 auto 0.75rem auto; width:56px; height:56px; font-size:1.5rem;">
+            ${m.gradeInfo.grade}
+          </div>
+          <h2 style="font-size:1.25rem;">${formatFirstLastName(m.name)}</h2>
+          <p style="color:var(--muted); font-size:0.85rem;">${m.id} • ${m.memberClass} • Rank #${m.rank}</p>
+          <span class="badge-pill" style="margin-top:0.5rem;">${m.gradeInfo.label}</span>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat-box">
+            <strong>${m.attendanceCount}x</strong>
+            <span>Attendance</span>
+          </div>
+          <div class="stat-box">
+            <strong>${m.attendancePoints}</strong>
+            <span>Attendance Pts</span>
+          </div>
+          <div class="stat-box">
+            <strong>${m.bonusPoints}</strong>
+            <span>Bonus Pts</span>
+          </div>
+        </div>
+
+        <div style="background:var(--bg); padding:0.85rem; border-radius:12px; margin-bottom:1rem;">
+          <div class="progress-label">
+            <span>Total: <strong>${m.totalPoints} Points</strong></span>
+            <span>${m.gradeInfo.nextText}</span>
+          </div>
+          <div class="progress-bar" style="height:8px;">
+            <div class="progress-fill" style="width:${m.gradeInfo.progressPct}%; background:var(--grade-${m.gradeInfo.grade.toLowerCase()});"></div>
+          </div>
+        </div>
+
+        <div style="text-align:center; padding-top:0.5rem; border-top:1px solid var(--border);">
+          <p style="font-size:0.75rem; color:var(--muted); margin-bottom:0.5rem;">Attendance QR Code (Show to Organizer)</p>
+          <img src="${qrUrl}" alt="QR ${m.id}" style="border-radius:10px; background:#fff; padding:6px;">
+        </div>
+      `;
+      document.getElementById("profileModal").classList.add("active");
+    }
+
+    function closeModal(e) {
+      if (e.target.id === "profileModal") {
+        document.getElementById("profileModal").classList.remove("active");
+      }
+    }
+
+    document.getElementById("searchInput").addEventListener("input", renderList);
+    document.getElementById("gradeFilter").addEventListener("change", renderList);
+
+    initApp();
+  </script>
+</body>
+</html>
