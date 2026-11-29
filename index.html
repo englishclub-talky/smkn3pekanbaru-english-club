@@ -444,6 +444,51 @@
       color: var(--muted);
     }
 
+    .modal-actions {
+      display: flex;
+      gap: 0.5rem;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-top: 0.75rem;
+    }
+
+    .action-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.45rem 0.8rem;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .action-btn:hover {
+      border-color: var(--primary);
+      background: var(--card-hover);
+    }
+
+    .card-mode header,
+    .card-mode .podium-grid,
+    .card-mode .controls,
+    .card-mode .member-list,
+    .card-mode .rules-section {
+      display: none !important;
+    }
+
+    .card-mode .modal-backdrop.active {
+      background: transparent;
+      backdrop-filter: none;
+    }
+
+    .card-mode .close-btn {
+      display: none;
+    }
+
     @media (max-width: 600px) {
       .podium-grid { gap: 0.5rem; }
       .podium-card { padding: 1rem 0.4rem; }
@@ -499,7 +544,7 @@
 
   <div class="modal-backdrop" id="profileModal" onclick="closeModal(event)">
     <div class="modal-card" onclick="event.stopPropagation()">
-      <button class="close-btn" onclick="document.getElementById('profileModal').classList.remove('active')">✕</button>
+      <button class="close-btn" onclick="closeProfileModal()">✕</button>
       <div id="modalContent"></div>
     </div>
   </div>
@@ -522,6 +567,16 @@
     ];
 
     let allMembers = [];
+    let isCardMode = false;
+
+    function getMemberProfileUrl(memberId, cardOnly = false) {
+      const url = new URL(window.location.href.split("?")[0]);
+      url.searchParams.set("id", memberId);
+      if (cardOnly) {
+        url.searchParams.set("card", "1");
+      }
+      return url.toString();
+    }
 
     function formatFirstLastName(fullName) {
       const cleaned = String(fullName || "")
@@ -680,6 +735,7 @@
           id: row["Member_ID"] || "-",
           name: row["Full_Name"] || "Unnamed",
           memberClass: row["Class"] || "-",
+          qrCodeUrl: (row["QR_Code_URL"] || "").trim(),
           attendanceCount: Number(row["Total_Attendance"]) || 0,
           attendancePoints: Number(row["Attendance_Points"]) || 0,
           bonusPoints: Number(row["Bonus_Points"]) || 0,
@@ -721,6 +777,26 @@
 
       renderPodium();
       renderList();
+      handleUrlParams();
+    }
+
+    function handleUrlParams() {
+      const params = new URLSearchParams(window.location.search);
+      const targetId = (params.get("id") || "").trim().toUpperCase();
+      isCardMode = params.get("card") === "1" && Boolean(targetId);
+
+      if (isCardMode) {
+        document.body.classList.add("card-mode");
+      } else {
+        document.body.classList.remove("card-mode");
+      }
+
+      if (targetId) {
+        const found = allMembers.find(m => m.id.toUpperCase() === targetId);
+        if (found) {
+          openModal(found.id, { syncUrl: false });
+        }
+      }
     }
 
     function renderPodium() {
@@ -805,14 +881,38 @@
       }).join("");
     }
 
-    function openModal(memberId) {
+    function copyPersonalLink(memberId, btnEl) {
+      const link = getMemberProfileUrl(memberId, isCardMode);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(() => {
+          const prev = btnEl.textContent;
+          btnEl.textContent = "✅ Link Copied";
+          setTimeout(() => { btnEl.textContent = prev; }, 1800);
+        }).catch(() => {
+          prompt("Copy personal link:", link);
+        });
+      } else {
+        prompt("Copy personal link:", link);
+      }
+    }
+
+    function openModal(memberId, options = { syncUrl: true }) {
       const m = allMembers.find(item => item.id === memberId);
       if (!m) return;
 
-      const isNew = m.gradeInfo.grade === "-";
-      const qrUrl = `https://quickchart.io/qr?text=${encodeURIComponent(m.id)}&size=150`;
+      if (options.syncUrl && !isCardMode && window.history && window.history.replaceState) {
+        const nextUrl = getMemberProfileUrl(m.id, false);
+        window.history.replaceState(null, "", nextUrl);
+      }
+
+      const qrUrl = m.qrCodeUrl || `https://quickchart.io/qr?text=${encodeURIComponent(m.id)}&size=180`;
+      const fullLeaderboardUrl = window.location.href.split("?")[0];
       const modalWarning = m.gradeInfo.isAttendanceBlocked
         ? `<div class="attendance-warn-note" style="margin-top:0.65rem;">⚠️ High score achieved, but attendance is ${m.attendanceCount}/${TOTAL_MEETINGS} (${m.gradeInfo.attPct}%). Minimum 85% (${MIN_ATTENDANCE_SESSIONS} sessions) is required for Grade A.</div>`
+        : "";
+
+      const leaderboardBtn = isCardMode
+        ? `<a class="action-btn" href="${fullLeaderboardUrl}">🏆 Full Leaderboard</a>`
         : "";
 
       document.getElementById("modalContent").innerHTML = `
@@ -853,15 +953,28 @@
 
         <div style="text-align:center; padding-top:0.5rem; border-top:1px solid var(--border);">
           <p style="font-size:0.75rem; color:var(--muted); margin-bottom:0.5rem;">Attendance QR Code (Show to Organizer)</p>
-          <img src="${qrUrl}" alt="QR ${m.id}" style="border-radius:10px; background:#fff; padding:6px;">
+          <img src="${qrUrl}" alt="QR ${m.id}" style="border-radius:10px; background:#fff; padding:6px; width:165px; height:165px;">
+          <div class="modal-actions">
+            <button type="button" class="action-btn" onclick="copyPersonalLink('${m.id}', this)">🔗 Copy Personal Link</button>
+            <a class="action-btn" href="${qrUrl}" target="_blank" rel="noopener noreferrer">⬇️ Open QR Image</a>
+            ${leaderboardBtn}
+          </div>
         </div>
       `;
       document.getElementById("profileModal").classList.add("active");
     }
 
+    function closeProfileModal() {
+      if (isCardMode) return;
+      document.getElementById("profileModal").classList.remove("active");
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState(null, "", window.location.href.split("?")[0]);
+      }
+    }
+
     function closeModal(e) {
       if (e.target.id === "profileModal") {
-        document.getElementById("profileModal").classList.remove("active");
+        closeProfileModal();
       }
     }
 
