@@ -23,7 +23,8 @@
       --grade-c: #eab308;
       --grade-d: #f97316;
       --grade-e: #ef4444;
-      --grade-f: #64748b;
+      --grade-f: #ef4444;
+      --grade-none: #475569;
     }
 
     * {
@@ -226,12 +227,49 @@
       display: flex;
       align-items: center;
       gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      background: rgba(148, 163, 184, 0.14);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+
+    .status-chip-new {
+      background: rgba(100, 116, 139, 0.22);
+      color: #cbd5e1;
+      border-color: rgba(148, 163, 184, 0.35);
+    }
+
+    .status-chip-warn {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fcd34d;
+      border-color: rgba(245, 158, 11, 0.4);
     }
 
     .member-meta {
       font-size: 0.8rem;
       color: var(--muted);
       margin-top: 0.15rem;
+    }
+
+    .attendance-warn-note {
+      display: inline-block;
+      margin-top: 0.35rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 8px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      background: rgba(245, 158, 11, 0.14);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.35);
     }
 
     .progress-wrap {
@@ -245,6 +283,7 @@
       font-size: 0.72rem;
       color: var(--muted);
       margin-bottom: 0.25rem;
+      gap: 0.5rem;
     }
 
     .progress-bar {
@@ -300,6 +339,11 @@
     .grade-D { background: var(--grade-d); }
     .grade-E { background: var(--grade-e); }
     .grade-F { background: var(--grade-f); }
+    .grade-none {
+      background: var(--grade-none);
+      color: #e2e8f0;
+      border: 1px solid #64748b;
+    }
 
     .rules-section {
       margin-top: 2.5rem;
@@ -414,7 +458,7 @@
     <header>
       <div class="badge-pill">SMKN 3 Pekanbaru</div>
       <h1>English Club Performance Index (ECPI)</h1>
-      <p>Earn points from attendance, speaking, and games to reach Grade A!</p>
+      <p>Earn points from attendance (min. 85% of 24 sessions for Grade A), speaking, and games!</p>
     </header>
 
     <div id="demo-notice">
@@ -427,12 +471,12 @@
       <input type="text" id="searchInput" class="search-box" placeholder="Search name, Member ID (e.g. EC-001), or class...">
       <select id="gradeFilter" class="filter-select">
         <option value="ALL">All Grades</option>
-        <option value="A">Grade A (Excellent)</option>
-        <option value="B">Grade B (Good)</option>
-        <option value="C">Grade C (Satisfactory)</option>
+        <option value="A">Grade A (Outstanding)</option>
+        <option value="B">Grade B (Very Good / Attendance &lt; 85%)</option>
+        <option value="C">Grade C (Good / Active)</option>
         <option value="D">Grade D (Needs Improvement)</option>
-        <option value="E">Grade E (Poor)</option>
-        <option value="F">Grade F (Fail / Inactive)</option>
+        <option value="F">Grade F (At Risk)</option>
+        <option value="-">Grade - (New Member)</option>
       </select>
     </div>
 
@@ -463,24 +507,18 @@
   <script>
     const GOOGLE_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQbcuAWN9JtvDlNA804Fr7W4FqEuIn72R9BUw3mA5cTie_NQIdEmQmij3cXvLat1T0Ad4EU-IMWpolP/pub?gid=267434318&single=true&output=csv";
 
-    const GRADE_LEVELS = [
-      { grade: "A", label: "Excellent", min: 250, nextMin: null },
-      { grade: "B", label: "Good", min: 180, nextMin: 250 },
-      { grade: "C", label: "Satisfactory", min: 120, nextMin: 180 },
-      { grade: "D", label: "Needs Improvement", min: 60, nextMin: 120 },
-      { grade: "E", label: "Poor", min: 20, nextMin: 60 },
-      { grade: "F", label: "Fail / Inactive", min: 0, nextMin: 20 }
-    ];
+    const TOTAL_MEETINGS = 24;
+    const MIN_ATTENDANCE_RATIO = 0.85; // 21 out of 24 sessions (87.5%)
+    const MIN_ATTENDANCE_SESSIONS = Math.ceil(TOTAL_MEETINGS * MIN_ATTENDANCE_RATIO);
 
     const DUMMY_DATA = [
-      { id: "EC-001", name: "Alya Putri Rahma", memberClass: "XI IPA 2", attendanceCount: 14, attendancePoints: 140, bonusPoints: 135, totalPoints: 275 },
-      { id: "EC-004", name: "Rafi Pratama", memberClass: "X-3", attendanceCount: 13, attendancePoints: 125, bonusPoints: 130, totalPoints: 255 },
-      { id: "EC-002", name: "Nadia Khairunnisa", memberClass: "XI IPS 1", attendanceCount: 13, attendancePoints: 130, bonusPoints: 95, totalPoints: 225 },
-      { id: "EC-007", name: "Dimas Anggara", memberClass: "X-1", attendanceCount: 11, attendancePoints: 105, bonusPoints: 85, totalPoints: 190 },
-      { id: "EC-003", name: "Siti Nurhaliza", memberClass: "XII IPA 1", attendanceCount: 10, attendancePoints: 95, bonusPoints: 50, totalPoints: 145 },
-      { id: "EC-005", name: "Fajar Nugroho", memberClass: "X-5", attendanceCount: 8, attendancePoints: 75, bonusPoints: 20, totalPoints: 95 },
-      { id: "EC-006", name: "Kevin Sanjaya", memberClass: "XI IPA 3", attendanceCount: 4, attendancePoints: 35, bonusPoints: 10, totalPoints: 45 },
-      { id: "EC-008", name: "Bima Sakti", memberClass: "X-2", attendanceCount: 1, attendancePoints: 10, bonusPoints: 0, totalPoints: 10 }
+      { id: "EC-001", name: "Alya Putri Rahma", memberClass: "XI IPA 2", attendanceCount: 21, attendancePoints: 205, bonusPoints: 70, totalPoints: 275 },
+      { id: "EC-004", name: "Rafi Pratama", memberClass: "X-3", attendanceCount: 16, attendancePoints: 155, bonusPoints: 105, totalPoints: 260 },
+      { id: "EC-002", name: "Nadia Khairunnisa", memberClass: "XI IPS 1", attendanceCount: 18, attendancePoints: 175, bonusPoints: 45, totalPoints: 220 },
+      { id: "EC-007", name: "Dimas Anggara", memberClass: "X-1", attendanceCount: 13, attendancePoints: 125, bonusPoints: 35, totalPoints: 160 },
+      { id: "EC-003", name: "Siti Nurhaliza", memberClass: "XII IPA 1", attendanceCount: 7, attendancePoints: 65, bonusPoints: 20, totalPoints: 85 },
+      { id: "EC-005", name: "Fajar Nugroho", memberClass: "X-5", attendanceCount: 3, attendancePoints: 25, bonusPoints: 10, totalPoints: 35 },
+      { id: "EC-006", name: "Kevin Sanjaya", memberClass: "XI IPA 3", attendanceCount: 0, attendancePoints: 0, bonusPoints: 0, totalPoints: 0 }
     ];
 
     let allMembers = [];
@@ -495,25 +533,111 @@
       return `${cleaned[0]} ${cleaned[cleaned.length - 1]}`;
     }
 
-    function calculateGradeInfo(points) {
-      const pts = Number(points) || 0;
-      for (let i = 0; i < GRADE_LEVELS.length; i++) {
-        const lvl = GRADE_LEVELS[i];
-        if (pts >= lvl.min) {
-          let progressPct = 100;
-          let nextText = "Max Grade Reached! 🏆";
-          if (lvl.nextMin !== null) {
-            const range = lvl.nextMin - lvl.min;
-            const currentInTier = pts - lvl.min;
-            progressPct = Math.min(100, Math.max(5, Math.round((currentInTier / range) * 100)));
-            const needed = lvl.nextMin - pts;
-            const nextGrade = GRADE_LEVELS[i - 1].grade;
-            nextText = `${needed} pts to Grade ${nextGrade}`;
-          }
-          return { ...lvl, progressPct, nextText };
+    function getAttendanceRate(attendanceCount) {
+      const count = Number(attendanceCount) || 0;
+      return Math.round((count / TOTAL_MEETINGS) * 100);
+    }
+
+    function getGradeCssKey(grade) {
+      const g = String(grade || "-").trim().toUpperCase();
+      if (["A", "B", "C", "D", "E", "F"].includes(g)) return g;
+      return "none";
+    }
+
+    function calculateGradeInfo(member) {
+      const pts = Number(member.totalPoints) || 0;
+      const att = Number(member.attendanceCount) || 0;
+      const attRatio = att / TOTAL_MEETINGS;
+      const attPct = getAttendanceRate(att);
+      const meetsAttendanceGate = attRatio >= MIN_ATTENDANCE_RATIO;
+
+      const sheetGrade = String(member.sheetGrade || "").trim();
+      const sheetStatus = String(member.sheetStatus || "").trim();
+
+      let grade = sheetGrade;
+      let label = sheetStatus;
+
+      if (!grade) {
+        if (att === 0 && pts === 0) {
+          grade = "-";
+        } else if (pts >= 250 && meetsAttendanceGate) {
+          grade = "A";
+        } else if (pts >= 180) {
+          grade = "B";
+        } else if (pts >= 110) {
+          grade = "C";
+        } else if (pts >= 50) {
+          grade = "D";
+        } else {
+          grade = "F";
         }
       }
-      return { grade: "F", label: "Fail / Inactive", progressPct: 0, nextText: "20 pts to Grade E" };
+
+      if (!label) {
+        if (grade === "-") {
+          label = "New";
+        } else if (grade === "A") {
+          label = "Outstanding";
+        } else if (grade === "B" && pts >= 250 && !meetsAttendanceGate) {
+          label = "High Score (Attendance < 85%)";
+        } else if (grade === "B") {
+          label = "Very Good";
+        } else if (grade === "C") {
+          label = "Good / Active";
+        } else if (grade === "D") {
+          label = "Needs Improvement";
+        } else {
+          label = "At Risk";
+        }
+      }
+
+      const isAttendanceBlocked =
+        label.toLowerCase().includes("attendance < 85%") ||
+        (pts >= 250 && !meetsAttendanceGate && grade !== "A");
+
+      let progressPct = 0;
+      let nextText = "";
+
+      if (grade === "-") {
+        progressPct = 0;
+        nextText = "No progress yet • Attend 1st session";
+      } else if (grade === "A") {
+        progressPct = 100;
+        nextText = `Max Grade Reached! (${att}/${TOTAL_MEETINGS} • ${attPct}%) 🏆`;
+      } else if (isAttendanceBlocked) {
+        progressPct = Math.min(95, Math.max(10, Math.round((att / MIN_ATTENDANCE_SESSIONS) * 100)));
+        const sessionsNeeded = Math.max(0, MIN_ATTENDANCE_SESSIONS - att);
+        nextText = `Need ${sessionsNeeded} more session(s) for 85% attendance`;
+      } else if (grade === "B") {
+        const range = 250 - 180;
+        progressPct = Math.min(100, Math.max(5, Math.round(((pts - 180) / range) * 100)));
+        const ptsNeeded = Math.max(0, 250 - pts);
+        nextText = meetsAttendanceGate
+          ? `${ptsNeeded} pts to Grade A`
+          : `${ptsNeeded} pts & ≥85% att. to Grade A`;
+      } else if (grade === "C") {
+        const range = 180 - 110;
+        progressPct = Math.min(100, Math.max(5, Math.round(((pts - 110) / range) * 100)));
+        nextText = `${180 - pts} pts to Grade B`;
+      } else if (grade === "D") {
+        const range = 110 - 50;
+        progressPct = Math.min(100, Math.max(5, Math.round(((pts - 50) / range) * 100)));
+        nextText = `${110 - pts} pts to Grade C`;
+      } else {
+        progressPct = Math.min(100, Math.max(5, Math.round((pts / 50) * 100)));
+        nextText = `${Math.max(1, 50 - pts)} pts to Grade D`;
+      }
+
+      return {
+        grade,
+        cssKey: getGradeCssKey(grade),
+        label,
+        progressPct,
+        nextText,
+        attPct,
+        meetsAttendanceGate,
+        isAttendanceBlocked
+      };
     }
 
     function splitCSVLine(line) {
@@ -542,7 +666,8 @@
     }
 
     function parseCSV(text) {
-      const lines = text.trim().split(/\r?\n/).filter(l => l.trim() !== "");
+      const lines = text.trim().split(/?
+/).filter(l => l.trim() !== "");
       if (lines.length < 2) return [];
       const headers = splitCSVLine(lines[0]);
 
@@ -559,9 +684,11 @@
           attendanceCount: Number(row["Total_Attendance"]) || 0,
           attendancePoints: Number(row["Attendance_Points"]) || 0,
           bonusPoints: Number(row["Bonus_Points"]) || 0,
-          totalPoints: totalPoints
+          totalPoints: totalPoints,
+          sheetGrade: (row["Grade"] || "").trim(),
+          sheetStatus: (row["Status_Label"] || "").trim()
         };
-      }).filter(m => m.id !== "-" && m.name !== "Unnamed");
+      }).filter(m => m.id !== "-" && m.id !== "" && m.name !== "Unnamed");
     }
 
     async function initApp() {
@@ -586,11 +713,11 @@
 
     function processMembers(data) {
       allMembers = data
-        .sort((a, b) => b.totalPoints - a.totalPoints)
+        .sort((a, b) => (b.totalPoints - a.totalPoints) || (b.attendanceCount - a.attendanceCount))
         .map((m, idx) => ({
           ...m,
           rank: idx + 1,
-          gradeInfo: calculateGradeInfo(m.totalPoints)
+          gradeInfo: calculateGradeInfo(m)
         }));
 
       renderPodium();
@@ -599,11 +726,14 @@
 
     function renderPodium() {
       const podiumEl = document.getElementById("podium");
-      const top3 = allMembers.slice(0, 3);
-      if (top3.length === 0) return;
+      const activeTop3 = allMembers.filter(m => m.totalPoints > 0 || m.attendanceCount > 0).slice(0, 3);
+      if (activeTop3.length === 0) {
+        podiumEl.innerHTML = "";
+        return;
+      }
 
       const crowns = ["🥇", "🥈", "🥉"];
-      podiumEl.innerHTML = top3.map((m, i) => `
+      podiumEl.innerHTML = activeTop3.map((m, i) => `
         <div class="podium-card podium-${i + 1}" onclick="openModal('${m.id}')" style="cursor:pointer;">
           <span class="crown">${crowns[i]}</span>
           <div class="podium-name">${formatFirstLastName(m.name)}</div>
@@ -624,7 +754,8 @@
           m.name.toLowerCase().includes(query) ||
           displayName.includes(query) ||
           m.id.toLowerCase().includes(query) ||
-          m.memberClass.toLowerCase().includes(query);
+          m.memberClass.toLowerCase().includes(query) ||
+          m.gradeInfo.label.toLowerCase().includes(query);
         const matchGrade = gradeFilter === "ALL" || m.gradeInfo.grade === gradeFilter;
         return matchText && matchGrade;
       });
@@ -634,49 +765,72 @@
         return;
       }
 
-      listEl.innerHTML = filtered.map(m => `
-        <div class="member-card" onclick="openModal('${m.id}')">
-          <div class="rank-num">#${m.rank}</div>
-          <div class="member-info">
-            <h3>${formatFirstLastName(m.name)}</h3>
-            <div class="member-meta">${m.id} • ${m.memberClass} • ${m.attendanceCount}x Attended</div>
-            <div class="progress-wrap">
-              <div class="progress-label">
-                <span>${m.gradeInfo.label}</span>
-                <span>${m.gradeInfo.nextText}</span>
-              </div>
-              <div class="progress-bar">
-                <div class="progress-fill" style="width:${m.gradeInfo.progressPct}%; background:var(--grade-${m.gradeInfo.grade.toLowerCase()});"></div>
+      listEl.innerHTML = filtered.map(m => {
+        const isNew = m.gradeInfo.grade === "-";
+        const chipClass = m.gradeInfo.isAttendanceBlocked
+          ? "status-chip status-chip-warn"
+          : isNew
+            ? "status-chip status-chip-new"
+            : "status-chip";
+
+        const warningBanner = m.gradeInfo.isAttendanceBlocked
+          ? `<div class="attendance-warn-note">⚠️ Attendance ${m.attendanceCount}/${TOTAL_MEETINGS} (${m.gradeInfo.attPct}%) — min. 85% (${MIN_ATTENDANCE_SESSIONS}/${TOTAL_MEETINGS}) required for Grade A</div>`
+          : "";
+
+        return `
+          <div class="member-card" onclick="openModal('${m.id}')">
+            <div class="rank-num">#${m.rank}</div>
+            <div class="member-info">
+              <h3>
+                <span>${formatFirstLastName(m.name)}</span>
+                <span class="${chipClass}">${m.gradeInfo.label}</span>
+              </h3>
+              <div class="member-meta">${m.id} • ${m.memberClass} • ${m.attendanceCount}/${TOTAL_MEETINGS} Attended (${m.gradeInfo.attPct}%)</div>
+              ${warningBanner}
+              <div class="progress-wrap">
+                <div class="progress-label">
+                  <span>${isNew ? "Status: New Member" : `Grade ${m.gradeInfo.grade}`}</span>
+                  <span>${m.gradeInfo.nextText}</span>
+                </div>
+                <div class="progress-bar">
+                  <div class="progress-fill" style="width:${m.gradeInfo.progressPct}%; background:var(--grade-${m.gradeInfo.cssKey});"></div>
+                </div>
               </div>
             </div>
+            <div class="score-box">
+              <div class="pts-display">${m.totalPoints}<span>PTS</span></div>
+              <div class="grade-badge grade-${m.gradeInfo.cssKey}">${m.gradeInfo.grade}</div>
+            </div>
           </div>
-          <div class="score-box">
-            <div class="pts-display">${m.totalPoints}<span>PTS</span></div>
-            <div class="grade-badge grade-${m.gradeInfo.grade}">${m.gradeInfo.grade}</div>
-          </div>
-        </div>
-      `).join("");
+        `;
+      }).join("");
     }
 
     function openModal(memberId) {
       const m = allMembers.find(item => item.id === memberId);
       if (!m) return;
 
+      const isNew = m.gradeInfo.grade === "-";
       const qrUrl = `https://quickchart.io/qr?text=${encodeURIComponent(m.id)}&size=150`;
+      const modalWarning = m.gradeInfo.isAttendanceBlocked
+        ? `<div class="attendance-warn-note" style="margin-top:0.65rem;">⚠️ High score achieved, but attendance is ${m.attendanceCount}/${TOTAL_MEETINGS} (${m.gradeInfo.attPct}%). Minimum 85% (${MIN_ATTENDANCE_SESSIONS} sessions) is required for Grade A.</div>`
+        : "";
+
       document.getElementById("modalContent").innerHTML = `
         <div style="text-align:center;">
-          <div class="grade-badge grade-${m.gradeInfo.grade}" style="margin:0 auto 0.75rem auto; width:56px; height:56px; font-size:1.5rem;">
+          <div class="grade-badge grade-${m.gradeInfo.cssKey}" style="margin:0 auto 0.75rem auto; width:56px; height:56px; font-size:1.5rem;">
             ${m.gradeInfo.grade}
           </div>
           <h2 style="font-size:1.25rem;">${formatFirstLastName(m.name)}</h2>
           <p style="color:var(--muted); font-size:0.85rem;">${m.id} • ${m.memberClass} • Rank #${m.rank}</p>
           <span class="badge-pill" style="margin-top:0.5rem;">${m.gradeInfo.label}</span>
+          ${modalWarning}
         </div>
 
         <div class="stat-grid">
           <div class="stat-box">
-            <strong>${m.attendanceCount}x</strong>
-            <span>Attendance</span>
+            <strong>${m.attendanceCount}/${TOTAL_MEETINGS}</strong>
+            <span>Attendance (${m.gradeInfo.attPct}%)</span>
           </div>
           <div class="stat-box">
             <strong>${m.attendancePoints}</strong>
@@ -694,7 +848,7 @@
             <span>${m.gradeInfo.nextText}</span>
           </div>
           <div class="progress-bar" style="height:8px;">
-            <div class="progress-fill" style="width:${m.gradeInfo.progressPct}%; background:var(--grade-${m.gradeInfo.grade.toLowerCase()});"></div>
+            <div class="progress-fill" style="width:${m.gradeInfo.progressPct}%; background:var(--grade-${m.gradeInfo.cssKey});"></div>
           </div>
         </div>
 
