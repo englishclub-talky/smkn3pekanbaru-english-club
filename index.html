@@ -403,6 +403,8 @@
       width: 100%;
       padding: 1.5rem;
       position: relative;
+      max-height: 90vh;
+      overflow-y: auto;
     }
 
     .close-btn {
@@ -419,74 +421,111 @@
       font-weight: bold;
     }
 
-    .stat-grid {
+    .stat-grid-2 {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 0.5rem;
-      margin: 1.25rem 0;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.65rem;
+      margin: 1.25rem 0 0.85rem 0;
     }
 
     .stat-box {
       background: var(--bg);
-      padding: 0.75rem 0.5rem;
+      padding: 0.85rem 0.65rem;
       border-radius: 12px;
       text-align: center;
+      border: 1px solid rgba(51, 65, 85, 0.6);
     }
 
     .stat-box strong {
       display: block;
-      font-size: 1.15rem;
+      font-size: 1.35rem;
+      font-weight: 800;
       color: var(--text);
     }
 
     .stat-box span {
-      font-size: 0.72rem;
+      display: block;
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 0.15rem;
+    }
+
+    .history-section {
+      background: var(--bg);
+      border-radius: 12px;
+      padding: 0.85rem;
+      border: 1px solid rgba(51, 65, 85, 0.6);
+    }
+
+    .history-title {
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 0.55rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.5rem 0.65rem;
+      border-radius: 9px;
+      background: rgba(30, 41, 59, 0.7);
+      font-size: 0.8rem;
+    }
+
+    .history-item-main {
+      min-width: 0;
+    }
+
+    .history-item-label {
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .history-item-sub {
+      font-size: 0.7rem;
       color: var(--muted);
     }
 
-    .modal-actions {
-      display: flex;
-      gap: 0.5rem;
-      justify-content: center;
-      flex-wrap: wrap;
-      margin-top: 0.75rem;
+    .history-pts {
+      font-weight: 800;
+      font-size: 0.82rem;
+      white-space: nowrap;
     }
 
-    .action-btn {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 0.45rem 0.8rem;
-      border-radius: 10px;
+    .history-pts.pos {
+      color: var(--grade-a);
+    }
+
+    .history-pts.neg {
+      color: var(--grade-f);
+    }
+
+    .history-pts.zero {
+      color: var(--muted);
+    }
+
+    .history-empty {
+      text-align: center;
       font-size: 0.78rem;
-      font-weight: 600;
-      cursor: pointer;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-    }
-
-    .action-btn:hover {
-      border-color: var(--primary);
-      background: var(--card-hover);
-    }
-
-    .card-mode header,
-    .card-mode .podium-grid,
-    .card-mode .controls,
-    .card-mode .member-list,
-    .card-mode .rules-section {
-      display: none !important;
-    }
-
-    .card-mode .modal-backdrop.active {
-      background: transparent;
-      backdrop-filter: none;
-    }
-
-    .card-mode .close-btn {
-      display: none;
+      color: var(--muted);
+      padding: 0.65rem 0.25rem;
     }
 
     @media (max-width: 600px) {
@@ -551,6 +590,9 @@
 
   <script>
     const GOOGLE_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQbcuAWN9JtvDlNA804Fr7W4FqEuIn72R9BUw3mA5cTie_NQIdEmQmij3cXvLat1T0Ad4EU-IMWpolP/pub?gid=267434318&single=true&output=csv";
+    // Optional: set published CSV URLs for Attendance & Activity_Log tabs to display per-session log items
+    const ATTENDANCE_CSV_URL = "";
+    const ACTIVITY_LOG_CSV_URL = "";
 
     const TOTAL_MEETINGS = 24;
     const MIN_ATTENDANCE_RATIO = 0.85; // 21 out of 24 sessions (87.5%)
@@ -567,15 +609,15 @@
     ];
 
     let allMembers = [];
-    let isCardMode = false;
+    let attendanceLogs = [];
+    let activityLogs = [];
 
-    function getMemberProfileUrl(memberId, cardOnly = false) {
-      const url = new URL(window.location.href.split("?")[0]);
-      url.searchParams.set("id", memberId);
-      if (cardOnly) {
-        url.searchParams.set("card", "1");
-      }
-      return url.toString();
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
     }
 
     function formatFirstLastName(fullName) {
@@ -720,22 +762,25 @@
       return result;
     }
 
-    function parseCSV(text) {
+    function parseGenericCSV(text) {
       const lines = text.trim().split(/\r?\n/).filter(l => l.trim() !== "");
       if (lines.length < 2) return [];
       const headers = splitCSVLine(lines[0]);
-
       return lines.slice(1).map(line => {
         const clean = splitCSVLine(line);
         const row = {};
         headers.forEach((h, idx) => row[h] = clean[idx] || "");
+        return row;
+      });
+    }
 
+    function parseCSV(text) {
+      return parseGenericCSV(text).map(row => {
         const totalPoints = Number(row["Total_Points"]) || 0;
         return {
           id: row["Member_ID"] || "-",
           name: row["Full_Name"] || "Unnamed",
           memberClass: row["Class"] || "-",
-          qrCodeUrl: (row["QR_Code_URL"] || "").trim(),
           attendanceCount: Number(row["Total_Attendance"]) || 0,
           attendancePoints: Number(row["Attendance_Points"]) || 0,
           bonusPoints: Number(row["Bonus_Points"]) || 0,
@@ -744,6 +789,19 @@
           sheetStatus: (row["Status_Label"] || "").trim()
         };
       }).filter(m => m.id !== "-" && m.id !== "" && m.name !== "Unnamed");
+    }
+
+    async function fetchCsvIfConfigured(url) {
+      if (!url) return [];
+      try {
+        const sep = url.includes("?") ? "&" : "?";
+        const res = await fetch(`${url}${sep}t=${Date.now()}`);
+        if (!res.ok) return [];
+        const txt = await res.text();
+        return parseGenericCSV(txt);
+      } catch (e) {
+        return [];
+      }
     }
 
     async function initApp() {
@@ -755,8 +813,14 @@
 
       try {
         const separator = GOOGLE_SHEET_CSV_URL.includes("?") ? "&" : "?";
-        const res = await fetch(`${GOOGLE_SHEET_CSV_URL}${separator}t=${Date.now()}`);
-        const csvText = await res.text();
+        const [membersRes, attRows, actRows] = await Promise.all([
+          fetch(`${GOOGLE_SHEET_CSV_URL}${separator}t=${Date.now()}`),
+          fetchCsvIfConfigured(ATTENDANCE_CSV_URL),
+          fetchCsvIfConfigured(ACTIVITY_LOG_CSV_URL)
+        ]);
+        const csvText = await membersRes.text();
+        attendanceLogs = attRows;
+        activityLogs = actRows;
         const parsed = parseCSV(csvText);
         processMembers(parsed);
       } catch (err) {
@@ -783,18 +847,10 @@
     function handleUrlParams() {
       const params = new URLSearchParams(window.location.search);
       const targetId = (params.get("id") || "").trim().toUpperCase();
-      isCardMode = params.get("card") === "1" && Boolean(targetId);
-
-      if (isCardMode) {
-        document.body.classList.add("card-mode");
-      } else {
-        document.body.classList.remove("card-mode");
-      }
-
       if (targetId) {
         const found = allMembers.find(m => m.id.toUpperCase() === targetId);
         if (found) {
-          openModal(found.id, { syncUrl: false });
+          openModal(found.id);
         }
       }
     }
@@ -881,83 +937,133 @@
       }).join("");
     }
 
-    function copyPersonalLink(memberId, btnEl) {
-      const link = getMemberProfileUrl(memberId, isCardMode);
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(link).then(() => {
-          const prev = btnEl.textContent;
-          btnEl.textContent = "✅ Link Copied";
-          setTimeout(() => { btnEl.textContent = prev; }, 1800);
-        }).catch(() => {
-          prompt("Copy personal link:", link);
+    function buildPointHistoryHtml(m) {
+      const idUpper = m.id.toUpperCase();
+      const memberAtt = attendanceLogs.filter(r => (r["Member_ID"] || "").trim().toUpperCase() === idUpper);
+      const memberAct = activityLogs.filter(r => (r["Member_ID"] || "").trim().toUpperCase() === idUpper);
+
+      const detailedEntries = [];
+      memberAtt.forEach(r => {
+        const pts = Number(r["Points"]) || 0;
+        const status = (r["Status"] || "Attendance").trim();
+        const ts = (r["Timestamp"] || "").trim();
+        detailedEntries.push({
+          title: `Attendance • ${status}`,
+          sub: ts || "Session check-in",
+          pts
         });
-      } else {
-        prompt("Copy personal link:", link);
+      });
+
+      memberAct.forEach(r => {
+        const pts = Number(r["Points"]) || 0;
+        const cat = (r["Category"] || "Activity").trim();
+        const notes = (r["Notes"] || "").trim();
+        const dt = (r["Date"] || "").trim();
+        const subParts = [dt, notes].filter(Boolean);
+        detailedEntries.push({
+          title: cat,
+          sub: subParts.join(" • ") || "Activity bonus",
+          pts
+        });
+      });
+
+      if (detailedEntries.length > 0) {
+        return detailedEntries.map(item => {
+          const sign = item.pts > 0 ? "+" : "";
+          const cls = item.pts > 0 ? "pos" : item.pts < 0 ? "neg" : "zero";
+          return `
+            <div class="history-item">
+              <div class="history-item-main">
+                <div class="history-item-label">${escapeHtml(item.title)}</div>
+                <div class="history-item-sub">${escapeHtml(item.sub)}</div>
+              </div>
+              <div class="history-pts ${cls}">${sign}${item.pts} pts</div>
+            </div>
+          `;
+        }).join("");
       }
+
+      if (m.attendanceCount === 0 && m.attendancePoints === 0 && m.bonusPoints === 0 && m.totalPoints === 0) {
+        return `<div class="history-empty">No points recorded yet.</div>`;
+      }
+
+      const summaryRows = [
+        {
+          title: `Attendance (${m.attendanceCount}/${TOTAL_MEETINGS} sessions)`,
+          sub: "Accumulated session check-in points",
+          pts: m.attendancePoints
+        },
+        {
+          title: "Bonus & Activity Points",
+          sub: "Speaking, games, storytelling & challenges",
+          pts: m.bonusPoints
+        }
+      ];
+
+      return summaryRows.map(item => {
+        const sign = item.pts > 0 ? "+" : "";
+        const cls = item.pts > 0 ? "pos" : item.pts < 0 ? "neg" : "zero";
+        return `
+          <div class="history-item">
+            <div class="history-item-main">
+              <div class="history-item-label">${escapeHtml(item.title)}</div>
+              <div class="history-item-sub">${escapeHtml(item.sub)}</div>
+            </div>
+            <div class="history-pts ${cls}">${sign}${item.pts} pts</div>
+          </div>
+        `;
+      }).join("");
     }
 
-    function openModal(memberId, options = { syncUrl: true }) {
+    function openModal(memberId) {
       const m = allMembers.find(item => item.id === memberId);
       if (!m) return;
 
-      if (options.syncUrl && !isCardMode && window.history && window.history.replaceState) {
-        const nextUrl = getMemberProfileUrl(m.id, false);
-        window.history.replaceState(null, "", nextUrl);
-      }
-
-      const qrUrl = m.qrCodeUrl || `https://quickchart.io/qr?text=${encodeURIComponent(m.id)}&size=180`;
-      const fullLeaderboardUrl = window.location.href.split("?")[0];
       const modalWarning = m.gradeInfo.isAttendanceBlocked
-        ? `<div class="attendance-warn-note" style="margin-top:0.65rem;">⚠️ High score achieved, but attendance is ${m.attendanceCount}/${TOTAL_MEETINGS} (${m.gradeInfo.attPct}%). Minimum 85% (${MIN_ATTENDANCE_SESSIONS} sessions) is required for Grade A.</div>`
+        ? `<div class="attendance-warn-note" style="margin-top:0.65rem;">⚠️ High score achieved, but attendance is ${m.gradeInfo.attPct}% (${m.attendanceCount}/${TOTAL_MEETINGS}). Minimum 85% (${MIN_ATTENDANCE_SESSIONS} sessions) is required for Grade A.</div>`
         : "";
 
-      const leaderboardBtn = isCardMode
-        ? `<a class="action-btn" href="${fullLeaderboardUrl}">🏆 Full Leaderboard</a>`
-        : "";
+      const historyHtml = buildPointHistoryHtml(m);
 
       document.getElementById("modalContent").innerHTML = `
         <div style="text-align:center;">
           <div class="grade-badge grade-${m.gradeInfo.cssKey}" style="margin:0 auto 0.75rem auto; width:56px; height:56px; font-size:1.5rem;">
             ${m.gradeInfo.grade}
           </div>
-          <h2 style="font-size:1.25rem;">${formatFirstLastName(m.name)}</h2>
-          <p style="color:var(--muted); font-size:0.85rem;">${m.id} • ${m.memberClass} • Rank #${m.rank}</p>
-          <span class="badge-pill" style="margin-top:0.5rem;">${m.gradeInfo.label}</span>
+          <h2 style="font-size:1.25rem;">${escapeHtml(formatFirstLastName(m.name))}</h2>
+          <p style="color:var(--muted); font-size:0.85rem;">${escapeHtml(m.id)} • ${escapeHtml(m.memberClass)} • Rank #${m.rank}</p>
+          <span class="badge-pill" style="margin-top:0.5rem;">${escapeHtml(m.gradeInfo.label)}</span>
           ${modalWarning}
         </div>
 
-        <div class="stat-grid">
+        <div class="stat-grid-2">
           <div class="stat-box">
-            <strong>${m.attendanceCount}/${TOTAL_MEETINGS}</strong>
-            <span>Attendance (${m.gradeInfo.attPct}%)</span>
+            <strong>${m.gradeInfo.attPct}%</strong>
+            <span>Attendance (${m.attendanceCount}/${TOTAL_MEETINGS})</span>
           </div>
           <div class="stat-box">
-            <strong>${m.attendancePoints}</strong>
-            <span>Attendance Pts</span>
-          </div>
-          <div class="stat-box">
-            <strong>${m.bonusPoints}</strong>
-            <span>Bonus Pts</span>
+            <strong>${m.totalPoints}</strong>
+            <span>Total Score (PTS)</span>
           </div>
         </div>
 
-        <div style="background:var(--bg); padding:0.85rem; border-radius:12px; margin-bottom:1rem;">
+        <div style="background:var(--bg); padding:0.85rem; border-radius:12px; margin-bottom:0.85rem; border: 1px solid rgba(51, 65, 85, 0.6);">
           <div class="progress-label">
-            <span>Total: <strong>${m.totalPoints} Points</strong></span>
-            <span>${m.gradeInfo.nextText}</span>
+            <span>Progress</span>
+            <span>${escapeHtml(m.gradeInfo.nextText)}</span>
           </div>
           <div class="progress-bar" style="height:8px;">
             <div class="progress-fill" style="width:${m.gradeInfo.progressPct}%; background:var(--grade-${m.gradeInfo.cssKey});"></div>
           </div>
         </div>
 
-        <div style="text-align:center; padding-top:0.5rem; border-top:1px solid var(--border);">
-          <p style="font-size:0.75rem; color:var(--muted); margin-bottom:0.5rem;">Attendance QR Code (Show to Organizer)</p>
-          <img src="${qrUrl}" alt="QR ${m.id}" style="border-radius:10px; background:#fff; padding:6px; width:165px; height:165px;">
-          <div class="modal-actions">
-            <button type="button" class="action-btn" onclick="copyPersonalLink('${m.id}', this)">🔗 Copy Personal Link</button>
-            <a class="action-btn" href="${qrUrl}" target="_blank" rel="noopener noreferrer">⬇️ Open QR Image</a>
-            ${leaderboardBtn}
+        <div class="history-section">
+          <div class="history-title">
+            <span>Point History</span>
+            <span>${m.totalPoints} pts total</span>
+          </div>
+          <div class="history-list">
+            ${historyHtml}
           </div>
         </div>
       `;
@@ -965,11 +1071,7 @@
     }
 
     function closeProfileModal() {
-      if (isCardMode) return;
       document.getElementById("profileModal").classList.remove("active");
-      if (window.history && window.history.replaceState) {
-        window.history.replaceState(null, "", window.location.href.split("?")[0]);
-      }
     }
 
     function closeModal(e) {
