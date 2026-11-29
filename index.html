@@ -666,8 +666,7 @@
     }
 
     function parseCSV(text) {
-      const lines = text.trim().split(/?
-/).filter(l => l.trim() !== "");
+      const lines = text.trim().split(/\r?\n/).filter(l => l.trim() !== "");
       if (lines.length < 2) return [];
       const headers = splitCSVLine(lines[0]);
 
