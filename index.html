@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>English Club — Gamification & Leaderboard</title>
+  <title>SMKN 3 PEKANBARU English Club Leaderboard</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
   <style>
@@ -484,7 +484,7 @@
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 0.65rem;
-      margin: 1.25rem 0 0.85rem 0;
+      margin: 1.25rem 0 0 0;
     }
 
     .stat-box {
@@ -513,6 +513,7 @@
       background: var(--bg);
       border-radius: 12px;
       padding: 0.85rem;
+      margin-top: 0.85rem;
       border: 1px solid rgba(51, 65, 85, 0.6);
     }
 
@@ -600,7 +601,7 @@
   <div class="container">
     <header>
       <div class="badge-pill">SMKN 3 Pekanbaru</div>
-      <h1>English Club Performance Index (ECPI)</h1>
+      <h1>English Club Proficiency & Activity Index (ECPA)</h1>
       <p>Earn points from attendance (min. 85% of 24 sessions for Grade A), speaking, and games!</p>
     </header>
 
@@ -649,6 +650,7 @@
 
   <script>
     const GOOGLE_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQbcuAWN9JtvDlNA804Fr7W4FqEuIn72R9BUw3mA5cTie_NQIdEmQmij3cXvLat1T0Ad4EU-IMWpolP/pub?gid=267434318&single=true&output=csv";
+    // Optional: set published CSV URLs for Attendance & Activity_Log tabs to display per-session log items
     const ATTENDANCE_CSV_URL = "";
     const ACTIVITY_LOG_CSV_URL = "";
 
@@ -688,6 +690,12 @@
       const cleanNis = normalizeNis(member.nis);
       if (!cleanNis) return true;
       return unlockedMemberIds.has(member.id.toUpperCase());
+    }
+
+    function hasDirectPersonalLink(memberId) {
+      const params = new URLSearchParams(window.location.search);
+      const targetId = (params.get("id") || "").trim().toUpperCase();
+      return Boolean(targetId && targetId === String(memberId || "").trim().toUpperCase());
     }
 
     function formatFirstLastName(fullName) {
@@ -1107,11 +1115,24 @@
     }
 
     function renderUnlockedModalBody(m) {
+      const showHistory = hasDirectPersonalLink(m.id);
       const modalWarning = m.gradeInfo.isAttendanceBlocked
         ? `<div class="attendance-warn-note" style="margin-top:0.65rem;">⚠️ High score achieved, but attendance is ${m.gradeInfo.attPct}% (${m.attendanceCount}/${TOTAL_MEETINGS}). Minimum 85% (${MIN_ATTENDANCE_SESSIONS} sessions) is required for Grade A.</div>`
         : "";
 
-      const historyHtml = buildPointHistoryHtml(m);
+      const historyBlock = showHistory
+        ? `
+          <div class="history-section">
+            <div class="history-title">
+              <span>Point History</span>
+              <span>${m.totalPoints} pts total</span>
+            </div>
+            <div class="history-list">
+              ${buildPointHistoryHtml(m)}
+            </div>
+          </div>
+        `
+        : "";
 
       document.getElementById("modalContent").innerHTML = `
         <div style="text-align:center;">
@@ -1135,25 +1156,7 @@
           </div>
         </div>
 
-        <div style="background:var(--bg); padding:0.85rem; border-radius:12px; margin-bottom:0.85rem; border: 1px solid rgba(51, 65, 85, 0.6);">
-          <div class="progress-label">
-            <span>Progress</span>
-            <span>${escapeHtml(m.gradeInfo.nextText)}</span>
-          </div>
-          <div class="progress-bar" style="height:8px;">
-            <div class="progress-fill" style="width:${m.gradeInfo.progressPct}%; background:var(--grade-${m.gradeInfo.cssKey});"></div>
-          </div>
-        </div>
-
-        <div class="history-section">
-          <div class="history-title">
-            <span>Point History</span>
-            <span>${m.totalPoints} pts total</span>
-          </div>
-          <div class="history-list">
-            ${historyHtml}
-          </div>
-        </div>
+        ${historyBlock}
       `;
     }
 
@@ -1172,7 +1175,7 @@
           </div>
 
           <div class="nis-gate-box">
-            <p>Masukkan <strong>NIS</strong> kamu untuk melihat persentase kehadiran, total skor, dan riwayat poin.</p>
+            <p>Masukkan <strong>NIS</strong> kamu untuk melihat persentase kehadiran dan total skor.</p>
             <form class="nis-form" onsubmit="verifyNisAndOpen(event, '${escapeHtml(m.id)}')">
               <input
                 type="text"
