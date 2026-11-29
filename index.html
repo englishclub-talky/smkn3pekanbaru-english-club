@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SMKN 3 PEKANBARU English Club Leaderboard</title>
+  <title>English Club — Gamification & Leaderboard</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
   <style>
@@ -421,6 +421,65 @@
       font-weight: bold;
     }
 
+    .nis-gate-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1rem;
+      margin-top: 1.15rem;
+      text-align: center;
+    }
+
+    .nis-gate-box p {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 0.75rem;
+    }
+
+    .nis-form {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    .nis-input {
+      flex: 1;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.6rem 0.8rem;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      outline: none;
+      min-width: 0;
+    }
+
+    .nis-input:focus {
+      border-color: var(--primary);
+    }
+
+    .nis-btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 0.6rem 0.95rem;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .nis-btn:hover {
+      opacity: 0.92;
+    }
+
+    .nis-error {
+      color: #f87171;
+      font-size: 0.76rem;
+      margin-top: 0.5rem;
+      min-height: 1.1rem;
+    }
+
     .stat-grid-2 {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -541,7 +600,7 @@
   <div class="container">
     <header>
       <div class="badge-pill">SMKN 3 Pekanbaru</div>
-      <h1>English Club Proficiency & Activity Index (ECPA)</h1>
+      <h1>English Club Performance Index (ECPI)</h1>
       <p>Earn points from attendance (min. 85% of 24 sessions for Grade A), speaking, and games!</p>
     </header>
 
@@ -590,7 +649,6 @@
 
   <script>
     const GOOGLE_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQbcuAWN9JtvDlNA804Fr7W4FqEuIn72R9BUw3mA5cTie_NQIdEmQmij3cXvLat1T0Ad4EU-IMWpolP/pub?gid=267434318&single=true&output=csv";
-    // Optional: set published CSV URLs for Attendance & Activity_Log tabs to display per-session log items
     const ATTENDANCE_CSV_URL = "";
     const ACTIVITY_LOG_CSV_URL = "";
 
@@ -599,18 +657,19 @@
     const MIN_ATTENDANCE_SESSIONS = Math.ceil(TOTAL_MEETINGS * MIN_ATTENDANCE_RATIO);
 
     const DUMMY_DATA = [
-      { id: "EC-001", name: "Alya Putri Rahma", memberClass: "XI IPA 2", attendanceCount: 21, attendancePoints: 205, bonusPoints: 70, totalPoints: 275 },
-      { id: "EC-004", name: "Rafi Pratama", memberClass: "X-3", attendanceCount: 16, attendancePoints: 155, bonusPoints: 105, totalPoints: 260 },
-      { id: "EC-002", name: "Nadia Khairunnisa", memberClass: "XI IPS 1", attendanceCount: 18, attendancePoints: 175, bonusPoints: 45, totalPoints: 220 },
-      { id: "EC-007", name: "Dimas Anggara", memberClass: "X-1", attendanceCount: 13, attendancePoints: 125, bonusPoints: 35, totalPoints: 160 },
-      { id: "EC-003", name: "Siti Nurhaliza", memberClass: "XII IPA 1", attendanceCount: 7, attendancePoints: 65, bonusPoints: 20, totalPoints: 85 },
-      { id: "EC-005", name: "Fajar Nugroho", memberClass: "X-5", attendanceCount: 3, attendancePoints: 25, bonusPoints: 10, totalPoints: 35 },
-      { id: "EC-006", name: "Kevin Sanjaya", memberClass: "XI IPA 3", attendanceCount: 0, attendancePoints: 0, bonusPoints: 0, totalPoints: 0 }
+      { id: "EC-001", name: "Alya Putri Rahma", memberClass: "XI IPA 2", nis: "10371", attendanceCount: 21, attendancePoints: 205, bonusPoints: 70, totalPoints: 275 },
+      { id: "EC-004", name: "Rafi Pratama", memberClass: "X-3", nis: "25389", attendanceCount: 16, attendancePoints: 155, bonusPoints: 105, totalPoints: 260 },
+      { id: "EC-002", name: "Nadia Khairunnisa", memberClass: "XI IPS 1", nis: "25175", attendanceCount: 18, attendancePoints: 175, bonusPoints: 45, totalPoints: 220 },
+      { id: "EC-007", name: "Dimas Anggara", memberClass: "X-1", nis: "25074", attendanceCount: 13, attendancePoints: 125, bonusPoints: 35, totalPoints: 160 },
+      { id: "EC-003", name: "Siti Nurhaliza", memberClass: "XII IPA 1", nis: "25176", attendanceCount: 7, attendancePoints: 65, bonusPoints: 20, totalPoints: 85 },
+      { id: "EC-005", name: "Fajar Nugroho", memberClass: "X-5", nis: "0107282103", attendanceCount: 3, attendancePoints: 25, bonusPoints: 10, totalPoints: 35 },
+      { id: "EC-006", name: "Kevin Sanjaya", memberClass: "XI IPA 3", nis: "", attendanceCount: 0, attendancePoints: 0, bonusPoints: 0, totalPoints: 0 }
     ];
 
     let allMembers = [];
     let attendanceLogs = [];
     let activityLogs = [];
+    const unlockedMemberIds = new Set();
 
     function escapeHtml(str) {
       return String(str || "")
@@ -618,6 +677,17 @@
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
+    }
+
+    function normalizeNis(val) {
+      const digits = String(val || "").replace(/\D+/g, "");
+      return digits.replace(/^0+/, "");
+    }
+
+    function isMemberUnlocked(member) {
+      const cleanNis = normalizeNis(member.nis);
+      if (!cleanNis) return true;
+      return unlockedMemberIds.has(member.id.toUpperCase());
     }
 
     function formatFirstLastName(fullName) {
@@ -781,6 +851,7 @@
           id: row["Member_ID"] || "-",
           name: row["Full_Name"] || "Unnamed",
           memberClass: row["Class"] || "-",
+          nis: (row["NIS"] || "").trim(),
           attendanceCount: Number(row["Total_Attendance"]) || 0,
           attendancePoints: Number(row["Attendance_Points"]) || 0,
           bonusPoints: Number(row["Bonus_Points"]) || 0,
@@ -1015,10 +1086,27 @@
       }).join("");
     }
 
-    function openModal(memberId) {
+    function verifyNisAndOpen(event, memberId) {
+      event.preventDefault();
+      const inputEl = document.getElementById("nisVerifyInput");
+      const errEl = document.getElementById("nisVerifyError");
       const m = allMembers.find(item => item.id === memberId);
-      if (!m) return;
+      if (!m || !inputEl) return;
 
+      const entered = normalizeNis(inputEl.value);
+      const expected = normalizeNis(m.nis);
+
+      if (!entered || entered !== expected) {
+        if (errEl) errEl.textContent = "NIS tidak cocok. Periksa kembali NIS kamu.";
+        inputEl.focus();
+        return;
+      }
+
+      unlockedMemberIds.add(m.id.toUpperCase());
+      renderUnlockedModalBody(m);
+    }
+
+    function renderUnlockedModalBody(m) {
       const modalWarning = m.gradeInfo.isAttendanceBlocked
         ? `<div class="attendance-warn-note" style="margin-top:0.65rem;">⚠️ High score achieved, but attendance is ${m.gradeInfo.attPct}% (${m.attendanceCount}/${TOTAL_MEETINGS}). Minimum 85% (${MIN_ATTENDANCE_SESSIONS} sessions) is required for Grade A.</div>`
         : "";
@@ -1067,6 +1155,48 @@
           </div>
         </div>
       `;
+    }
+
+    function openModal(memberId) {
+      const m = allMembers.find(item => item.id === memberId);
+      if (!m) return;
+
+      if (!isMemberUnlocked(m)) {
+        document.getElementById("modalContent").innerHTML = `
+          <div style="text-align:center;">
+            <div class="grade-badge grade-${m.gradeInfo.cssKey}" style="margin:0 auto 0.75rem auto; width:56px; height:56px; font-size:1.5rem;">
+              🔒
+            </div>
+            <h2 style="font-size:1.2rem;">${escapeHtml(formatFirstLastName(m.name))}</h2>
+            <p style="color:var(--muted); font-size:0.84rem;">${escapeHtml(m.id)} • ${escapeHtml(m.memberClass)}</p>
+          </div>
+
+          <div class="nis-gate-box">
+            <p>Masukkan <strong>NIS</strong> kamu untuk melihat persentase kehadiran, total skor, dan riwayat poin.</p>
+            <form class="nis-form" onsubmit="verifyNisAndOpen(event, '${escapeHtml(m.id)}')">
+              <input
+                type="text"
+                id="nisVerifyInput"
+                class="nis-input"
+                inputmode="numeric"
+                autocomplete="off"
+                placeholder="Masukkan NIS..."
+                required
+              >
+              <button type="submit" class="nis-btn">Buka</button>
+            </form>
+            <div id="nisVerifyError" class="nis-error"></div>
+          </div>
+        `;
+        document.getElementById("profileModal").classList.add("active");
+        setTimeout(() => {
+          const el = document.getElementById("nisVerifyInput");
+          if (el) el.focus();
+        }, 50);
+        return;
+      }
+
+      renderUnlockedModalBody(m);
       document.getElementById("profileModal").classList.add("active");
     }
 
@@ -1087,3 +1217,4 @@
   </script>
 </body>
 </html>
+Analysing
