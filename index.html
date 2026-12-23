@@ -4,6 +4,19 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SMKN 3 PEKANBARU English Club Leaderboard</title>
+  <script src="session.js"></script>
+  <script>
+    (function () {
+      try {
+        var s = window.ECSession ? ECSession.read() : null;
+        if (!s || !s.token) {
+          location.replace("login.html?next=" + encodeURIComponent("index.html" + location.search));
+        }
+      } catch (e) {
+        location.replace("login.html?next=" + encodeURIComponent("index.html"));
+      }
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
   <style>
@@ -603,6 +616,19 @@
       padding: 0.65rem 0.25rem;
     }
 
+    .logout-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 0.35rem 0.8rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 0.75rem;
+    }
+    .logout-btn:hover { color: var(--text); border-color: #475569; }
+
     @media (max-width: 600px) {
       .podium-grid { gap: 0.5rem; }
       .podium-card { padding: 1rem 0.4rem; }
@@ -618,6 +644,7 @@
       <div class="badge-pill">SMKN 3 Pekanbaru</div>
       <h1>English Club Proficiency & Activity Index (ECPA)</h1>
       <p>Earn points from attendance (min. 85% of 24 sessions for Grade A), speaking, and games!</p>
+      <button id="logoutBtn" class="logout-btn" type="button">Keluar</button>
     </header>
 
     <div id="demo-notice">
@@ -1278,6 +1305,23 @@
 
     document.getElementById("searchInput").addEventListener("input", renderList);
     document.getElementById("gradeFilter").addEventListener("change", renderList);
+
+    document.getElementById("logoutBtn").addEventListener("click", function () {
+      var s = window.ECSession ? ECSession.read() : null;
+      var oldToken = s && s.token;
+      if (window.ECSession) ECSession.clear();
+      if (oldToken && API_URL) {
+        try {
+          fetch(API_URL, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ action: "logout", token: oldToken }),
+            keepalive: true
+          });
+        } catch (e) {}
+      }
+      location.replace("login.html?next=index.html");
+    });
 
     initApp();
   </script>

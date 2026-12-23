@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Masuk Admin — English Club SMKN 3 Pekanbaru</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --amber: #f59e0b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+    [hidden] { display: none !important; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.25rem 1rem;
+    }
+
+    .login-wrap { width: 100%; max-width: 420px; }
+
+    header { text-align: center; margin-bottom: 1.25rem; }
+    .badge-pill {
+      display: inline-block;
+      background: rgba(59,130,246,.15);
+      color: #60a5fa;
+      border: 1px solid rgba(59,130,246,.3);
+      padding: .25rem .85rem;
+      border-radius: 999px;
+      font-size: .72rem;
+      font-weight: 700;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      margin-bottom: .5rem;
+    }
+    h1 { font-size: 1.5rem; font-weight: 800; letter-spacing: -.02em; }
+    header p { color: var(--muted); font-size: .88rem; margin-top: .3rem; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 1.4rem 1.2rem;
+    }
+    h2 { font-size: 1.05rem; font-weight: 800; margin-bottom: .25rem; }
+    .muted { color: var(--muted); font-size: .84rem; margin-bottom: 1rem; }
+
+    .field-label {
+      display: block;
+      font-size: .74rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: .3rem;
+      text-transform: uppercase;
+      letter-spacing: .03em;
+    }
+    .input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: .7rem .85rem;
+      border-radius: 10px;
+      font-size: .95rem;
+      outline: none;
+      margin-bottom: .9rem;
+    }
+    .input:focus { border-color: var(--primary); }
+
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: .78rem 1rem;
+      font-size: .92rem;
+      font-weight: 700;
+      cursor: pointer;
+      width: 100%;
+    }
+    .btn:disabled { opacity: .55; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+
+    .error-text { color: #f87171; font-size: .82rem; margin-top: .65rem; min-height: 1.1rem; }
+    .notice {
+      border-radius: 12px;
+      padding: .8rem .95rem;
+      font-size: .84rem;
+      margin-bottom: 1rem;
+      background: rgba(245,158,11,.14);
+      border: 1px solid var(--amber);
+      color: #fcd34d;
+    }
+    .notice code { background: rgba(15,23,42,.7); padding: .05rem .35rem; border-radius: 5px; }
+
+    .footnote { text-align: center; color: var(--muted); font-size: .76rem; margin-top: 1rem; }
+  </style>
+</head>
+<body>
+  <div class="login-wrap">
+    <header>
+      <div class="badge-pill">SMKN 3 Pekanbaru</div>
+      <h1>English Club</h1>
+      <p>Masuk untuk membuka fitur Scan Poin dan Peringkat.</p>
+    </header>
+
+    <div id="setupWarning" class="notice" hidden>
+      ⚠️ <strong>API_URL belum diisi.</strong> Login tidak bisa dipakai sebelum URL Web App Apps Script dipasang.
+    </div>
+
+    <section class="card">
+      <h2>Masuk Admin</h2>
+      <p class="muted">Gunakan email dan password admin English Club.</p>
+      <form id="loginForm">
+        <label class="field-label" for="emailInput">Email admin</label>
+        <input id="emailInput" class="input" type="email" value="endixardian@gmail.com" placeholder="Email admin" autocomplete="username" required>
+
+        <label class="field-label" for="passwordInput">Password</label>
+        <input id="passwordInput" class="input" type="password" placeholder="Password admin" autocomplete="current-password" required>
+
+        <button id="loginBtn" class="btn btn-primary" type="submit">Masuk</button>
+      </form>
+      <div id="loginError" class="error-text"></div>
+    </section>
+
+    <p class="footnote">Khusus admin English Club SMKN 3 Pekanbaru.</p>
+  </div>
+
+  <script src="session.js"></script>
+  <script>
+    // Tempel URL Web App Apps Script di sini (akhiri dengan /exec). Sama dengan API_URL di admin.html.
+    const API_URL = "https://script.google.com/macros/s/AKfycby0myZKuCepzHsHR1HPUHs2jA0JohAe7rLuDQcsjkXUemDxoYdEyJez2GtsoJkG2KrS/exec";
+
+    function isApiConfigured() {
+      return /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/.test(API_URL);
+    }
+
+    function safeNext() {
+      const n = new URLSearchParams(location.search).get("next") || "admin.html";
+      return /^(admin\.html|index\.html)(\?.*)?$/.test(n) ? n : "admin.html";
+    }
+
+    function clearSession() {
+      if (window.ECSession) ECSession.clear();
+    }
+
+    async function onSubmit(event) {
+      event.preventDefault();
+      const errEl = document.getElementById("loginError");
+      const btn = document.getElementById("loginBtn");
+      const email = document.getElementById("emailInput").value.trim();
+      const password = document.getElementById("passwordInput").value;
+      errEl.textContent = "";
+      if (!email || !password) {
+        errEl.textContent = "Email dan password wajib diisi.";
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = "Memeriksa...";
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "login", email: email, password: password }),
+          redirect: "follow"
+        });
+        const text = await res.text();
+        let data;
+        try {
+          data = JSON.parse(text);
+        } catch (e) {
+          throw new Error("Balasan server tidak valid. Cek URL Web App.");
+        }
+        if (!data.ok) throw new Error(data.error || "Login gagal.");
+        ECSession.save(data);
+        document.getElementById("passwordInput").value = "";
+        location.replace(safeNext());
+      } catch (err) {
+        errEl.textContent = err.message || "Login gagal. Coba lagi.";
+        document.getElementById("passwordInput").focus();
+        document.getElementById("passwordInput").select();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Masuk";
+      }
+    }
+
+    async function init() {
+      if (!isApiConfigured()) {
+        document.getElementById("setupWarning").hidden = false;
+        document.getElementById("loginBtn").disabled = true;
+        return;
+      }
+      document.getElementById("loginForm").addEventListener("submit", onSubmit);
+
+      const sess = window.ECSession ? ECSession.read() : null;
+      if (!sess || !sess.token) return;
+      try {
+        const url = new URL(API_URL);
+        url.searchParams.set("action", "me");
+        url.searchParams.set("token", sess.token);
+        url.searchParams.set("t", String(Date.now()));
+        const res = await fetch(url.toString(), { cache: "no-store", redirect: "follow" });
+        const data = await res.json();
+        if (data && data.ok) {
+          location.replace(safeNext());
+          return;
+        }
+      } catch (e) {
+        // Biarkan form tampil kalau server tidak bisa dihubungi.
+        return;
+      }
+      clearSession();
+    }
+
+    document.addEventListener("DOMContentLoaded", init);
+  </script>
+</body>
+</html>

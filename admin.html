@@ -140,20 +140,13 @@
       dengan URL Web App Apps Script. Langkahnya ada di <code>SETUP.md</code>.
     </div>
 
-    <section id="loginView" class="card">
-      <h2>Masuk Admin</h2>
-      <p class="muted">Masukkan token admin. Token ada di Apps Script (ADMIN_TOKEN).</p>
-      <form id="loginForm">
-        <input id="tokenInput" class="input" type="password" placeholder="Token admin" autocomplete="current-password" required>
-        <button id="loginBtn" class="btn btn-primary" type="submit" style="width:100%;">Masuk</button>
-      </form>
-      <div id="loginError" class="error-text"></div>
-    </section>
-
     <section id="appView" hidden>
       <div class="topbar">
         <span class="pill-ok" id="connStatus">Terhubung</span>
-        <button id="logoutBtn" class="btn btn-ghost" type="button">Keluar</button>
+        <div style="display:flex;align-items:center;gap:.5rem;min-width:0;">
+          <span id="sessionEmail" style="color:var(--muted);font-size:.76rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+          <button id="logoutBtn" class="btn btn-ghost" type="button">Keluar</button>
+        </div>
       </div>
 
       <div class="card">
@@ -206,15 +199,15 @@
     </section>
   </div>
 
+  <script src="session.js"></script>
   <script>
     // ====== KONFIGURASI ======
     // Tempel URL Web App Apps Script di sini (akhiri dengan /exec). Lihat SETUP.md.
     const API_URL = "https://script.google.com/macros/s/AKfycby0myZKuCepzHsHR1HPUHs2jA0JohAe7rLuDQcsjkXUemDxoYdEyJez2GtsoJkG2KrS/exec";
 
     const MIN_ATTENDANCE_SESSIONS = 21;
-    const TOKEN_KEY = "ec_admin_token";
 
-    let token = sessionStorage.getItem(TOKEN_KEY) || "";
+    let token = "";
     let members = [];
     let memberMap = {};
     let allRules = [];
@@ -287,13 +280,13 @@
     }
 
     // ====== LOGIN ======
-    async function connectWithToken(newToken) {
+    async function connectWithToken(newToken, email) {
       const [rulesRes, membersRes] = await Promise.all([
         apiGet({ action: "rules", token: newToken }),
         apiGet({ action: "members", token: newToken })
       ]);
       token = newToken;
-      sessionStorage.setItem(TOKEN_KEY, newToken);
+      document.getElementById("sessionEmail").textContent = email || "";
       allRules = rulesRes.rules || [];
       members = membersRes.members || [];
       memberMap = {};
@@ -308,42 +301,25 @@
       deductRules = allRules.filter(r => String(r.type).toLowerCase() === "deduction");
     }
 
-    async function onLoginSubmit(event) {
-      event.preventDefault();
-      const errEl = document.getElementById("loginError");
-      const btn = document.getElementById("loginBtn");
-      const input = document.getElementById("tokenInput");
-      errEl.textContent = "";
-      const t = input.value.trim();
-      if (!t) { errEl.textContent = "Token kosong."; return; }
-      btn.disabled = true;
-      btn.textContent = "Memeriksa...";
-      try {
-        await connectWithToken(t);
-        input.value = "";
-      } catch (err) {
-        errEl.textContent = err.message || "Gagal masuk.";
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Masuk";
-      }
-    }
-
     function logout() {
       stopScan();
-      sessionStorage.removeItem(TOKEN_KEY);
+      const oldToken = token;
       token = "";
-      members = [];
-      memberMap = {};
-      currentMember = null;
-      document.getElementById("appView").hidden = true;
-      document.getElementById("loginView").hidden = false;
-      document.getElementById("loginError").textContent = "";
-      document.getElementById("memberCard").hidden = true;
+      if (window.ECSession) ECSession.clear();
+      if (oldToken) {
+        try {
+          fetch(API_URL, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ action: "logout", token: oldToken }),
+            keepalive: true
+          });
+        } catch (e) {}
+      }
+      location.replace("login.html");
     }
 
     function showAppView() {
-      document.getElementById("loginView").hidden = true;
       document.getElementById("appView").hidden = false;
       document.getElementById("lookupError").textContent = "";
     }
@@ -639,7 +615,6 @@
 
     // ====== INISIALISASI ======
     function setupListeners() {
-      document.getElementById("loginForm").addEventListener("submit", onLoginSubmit);
       document.getElementById("manualForm").addEventListener("submit", onManualSubmit);
       document.getElementById("scanBtn").addEventListener("click", startScan);
       document.getElementById("meritSelect").addEventListener("change", () => onRuleChange("merit"));
@@ -653,17 +628,19 @@
     async function init() {
       if (!isApiConfigured()) {
         document.getElementById("setupWarning").hidden = false;
-        document.getElementById("loginView").hidden = true;
         return;
       }
       setupListeners();
-      if (token) {
-        try {
-          await connectWithToken(token);
-        } catch (err) {
-          sessionStorage.removeItem(TOKEN_KEY);
-          token = "";
-        }
+      const sess = window.ECSession ? ECSession.read() : null;
+      if (!sess || !sess.token) {
+        location.replace("login.html?next=admin.html");
+        return;
+      }
+      try {
+        await connectWithToken(sess.token, sess.email);
+      } catch (err) {
+        if (window.ECSession) ECSession.clear();
+        location.replace("login.html?next=admin.html");
       }
     }
 
