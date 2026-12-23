@@ -122,6 +122,13 @@
     .recent-pts.pos { color: var(--green); }
     .recent-pts.neg { color: var(--red); }
 
+    .undo-btn {
+      background: transparent; color: #fca5a5; border: 1px solid rgba(239,68,68,.5);
+      border-radius: 8px; padding: .28rem .55rem; font-size: .72rem; font-weight: 700;
+      cursor: pointer; white-space: nowrap;
+    }
+    .undo-btn:disabled { opacity: .55; cursor: not-allowed; }
+
     @media (max-width: 420px) {
       .stat-row { grid-template-columns: repeat(2, 1fr); }
     }
@@ -196,6 +203,13 @@
         <h2>Riwayat Sesi Ini</h2>
         <div id="recentList" class="recent-list"></div>
       </div>
+
+      <div class="card" id="historyCard" hidden>
+        <h2>Riwayat &amp; Koreksi Poin</h2>
+        <p class="muted" style="margin-bottom:.6rem;">Entri terbaru semua anggota. Tekan <strong>Batalkan</strong> untuk menghapus entri yang salah. Total anggota dihitung ulang dari log.</p>
+        <div id="historyList" class="recent-list"></div>
+        <div id="historyError" class="error-text"></div>
+      </div>
     </section>
   </div>
 
@@ -217,6 +231,8 @@
     let qrScanner = null;
     let scanning = false;
     let recentEntries = [];
+    let historyEntries = [];
+    let historyBusy = false;
 
     function isApiConfigured() {
       return /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/.test(API_URL);
@@ -294,6 +310,82 @@
       mergeRules();
       renderRuleSelects();
       showAppView();
+      loadHistory();
+    }
+
+    // ====== RIWAYAT & KOREKSI POIN ======
+    async function loadHistory() {
+      if (!token) return;
+      const errEl = document.getElementById("historyError");
+      errEl.textContent = "";
+      try {
+        const data = await apiGet({ action: "history", token: token });
+        historyEntries = data.entries || [];
+        renderHistory();
+      } catch (err) {
+        errEl.textContent = err.message || "Gagal memuat riwayat.";
+      }
+    }
+
+    function renderHistory() {
+      const card = document.getElementById("historyCard");
+      const list = document.getElementById("historyList");
+      card.hidden = false;
+      if (!historyEntries.length) {
+        list.innerHTML = `<div class="hint" style="margin-bottom:0;">Belum ada entri poin.</div>`;
+        return;
+      }
+      list.innerHTML = historyEntries.map((e, idx) => {
+        const sign = e.points > 0 ? "+" : "";
+        const cls = e.points > 0 ? "pos" : "neg";
+        const who = e.memberName ? `${esc(e.memberName)} (${esc(e.memberId)})` : esc(e.memberId);
+        const subParts = [e.label, e.timestamp, e.note].filter(Boolean).map(esc);
+        return `
+          <div class="recent-item">
+            <div class="recent-item-main">
+              <div class="recent-item-name">${who}</div>
+              <div class="recent-item-sub">${subParts.join(" • ")}</div>
+            </div>
+            <div class="recent-pts ${cls}">${sign}${e.points}</div>
+            <button class="undo-btn" type="button" data-history-idx="${idx}">Batalkan</button>
+          </div>`;
+      }).join("");
+    }
+
+    async function undoEntry(idx) {
+      const e = historyEntries[idx];
+      if (!e || historyBusy) return;
+      const sign = e.points > 0 ? "+" : "";
+      const who = e.memberName ? `${e.memberName} (${e.memberId})` : e.memberId;
+      const ok = window.confirm("Batalkan entri ini?\n" + who + "\n" + e.label + " (" + sign + e.points + ") • " + e.timestamp + "\n\nTotal anggota akan dihitung ulang.");
+      if (!ok) return;
+      historyBusy = true;
+      const errEl = document.getElementById("historyError");
+      errEl.textContent = "";
+      try {
+        const data = await apiPost({
+          action: "deleteScore",
+          token: token,
+          type: e.type,
+          row: e.row,
+          memberId: e.memberId,
+          ruleId: e.ruleId
+        });
+        const updated = data.member;
+        const key = String(updated.id).toUpperCase();
+        memberMap[key] = updated;
+        if (currentMember && String(currentMember.id).toUpperCase() === key) {
+          currentMember = updated;
+          renderMemberInfo(updated);
+        }
+        await loadHistory();
+      } catch (err) {
+        const msg = err.message || "Gagal membatalkan entri.";
+        try { await loadHistory(); } catch (e2) {}
+        errEl.textContent = msg;
+      } finally {
+        historyBusy = false;
+      }
     }
 
     function mergeRules() {
@@ -491,6 +583,7 @@
         renderMemberInfo(updated);
         showResult(data, rule);
         addRecent(data.entry, updated.name);
+        loadHistory();
       } catch (err) {
         errEl.textContent = err.message || "Gagal menyimpan. Coba lagi.";
       } finally {
@@ -623,6 +716,11 @@
       document.getElementById("cancelBtn").addEventListener("click", cancelMember);
       document.getElementById("nextBtn").addEventListener("click", cancelMember);
       document.getElementById("logoutBtn").addEventListener("click", logout);
+      document.getElementById("historyList").addEventListener("click", (ev) => {
+        const btn = ev.target.closest("[data-history-idx]");
+        if (!btn) return;
+        undoEntry(Number(btn.getAttribute("data-history-idx")));
+      });
     }
 
     async function init() {

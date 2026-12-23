@@ -4,19 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SMKN 3 PEKANBARU English Club Leaderboard</title>
-  <script src="session.js"></script>
-  <script>
-    (function () {
-      try {
-        var s = window.ECSession ? ECSession.read() : null;
-        if (!s || !s.token) {
-          location.replace("login.html?next=" + encodeURIComponent("index.html" + location.search));
-        }
-      } catch (e) {
-        location.replace("login.html?next=" + encodeURIComponent("index.html"));
-      }
-    })();
-  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
   <style>
@@ -616,19 +603,6 @@
       padding: 0.65rem 0.25rem;
     }
 
-    .logout-btn {
-      background: transparent;
-      border: 1px solid var(--border);
-      color: var(--muted);
-      border-radius: 8px;
-      padding: 0.35rem 0.8rem;
-      font-size: 0.78rem;
-      font-weight: 600;
-      cursor: pointer;
-      margin-top: 0.75rem;
-    }
-    .logout-btn:hover { color: var(--text); border-color: #475569; }
-
     @media (max-width: 600px) {
       .podium-grid { gap: 0.5rem; }
       .podium-card { padding: 1rem 0.4rem; }
@@ -644,7 +618,6 @@
       <div class="badge-pill">SMKN 3 Pekanbaru</div>
       <h1>English Club Proficiency & Activity Index (ECPA)</h1>
       <p>Earn points from attendance (min. 85% of 24 sessions for Grade A), speaking, and games!</p>
-      <button id="logoutBtn" class="logout-btn" type="button">Keluar</button>
     </header>
 
     <div id="demo-notice">
@@ -1005,7 +978,7 @@
         handleUrlParams();
       } else if (activeModalMemberId) {
         const openMember = allMembers.find(m => m.id === activeModalMemberId);
-        if (openMember && isMemberUnlocked(openMember)) {
+        if (openMember) {
           renderUnlockedModalBody(openMember);
         }
       }
@@ -1182,112 +1155,10 @@
       }).join("");
     }
 
-    function verifyNisAndOpen(event, memberId) {
-      event.preventDefault();
-      const inputEl = document.getElementById("nisVerifyInput");
-      const errEl = document.getElementById("nisVerifyError");
-      const m = allMembers.find(item => item.id === memberId);
-      if (!m || !inputEl) return;
-
-      const entered = normalizeNis(inputEl.value);
-      const expected = normalizeNis(m.nis);
-
-      if (!entered || entered !== expected) {
-        if (errEl) errEl.textContent = "NIS tidak cocok. Periksa kembali NIS kamu.";
-        inputEl.focus();
-        return;
-      }
-
-      unlockedMemberIds.add(m.id.toUpperCase());
-      renderUnlockedModalBody(m);
-    }
-
-    function renderUnlockedModalBody(m) {
-      const showHistory = hasDirectPersonalLink(m.id);
-      const modalWarning = m.gradeInfo.isAttendanceBlocked
-        ? `<div class="attendance-warn-note" style="margin-top:0.65rem;">⚠️ High score achieved, but attendance is ${m.gradeInfo.attPct}% (${m.attendanceCount}/${TOTAL_MEETINGS}). Minimum 85% (${MIN_ATTENDANCE_SESSIONS} sessions) is required for Grade A.</div>`
-        : "";
-
-      const historyBlock = showHistory
-        ? `
-          <div class="history-section">
-            <div class="history-title">
-              <span>Point History</span>
-              <span>${m.totalPoints} pts total</span>
-            </div>
-            <div class="history-list">
-              ${buildPointHistoryHtml(m)}
-            </div>
-          </div>
-        `
-        : "";
-
-      document.getElementById("modalContent").innerHTML = `
-        <div style="text-align:center;">
-          <div class="grade-badge grade-${m.gradeInfo.cssKey}" style="margin:0 auto 0.75rem auto; width:56px; height:56px; font-size:1.5rem;">
-            ${m.gradeInfo.grade}
-          </div>
-          <h2 style="font-size:1.25rem;">${escapeHtml(formatFirstLastName(m.name))}</h2>
-          <p style="color:var(--muted); font-size:0.85rem;">${escapeHtml(m.id)} • ${escapeHtml(m.memberClass)} • Rank #${m.rank}</p>
-          <span class="badge-pill" style="margin-top:0.5rem;">${escapeHtml(m.gradeInfo.label)}</span>
-          ${modalWarning}
-        </div>
-
-        <div class="stat-grid-2">
-          <div class="stat-box">
-            <strong>${m.gradeInfo.attPct}%</strong>
-            <span>Attendance (${m.attendanceCount}/${TOTAL_MEETINGS})</span>
-          </div>
-          <div class="stat-box">
-            <strong>${m.totalPoints}</strong>
-            <span>Total Score (PTS)</span>
-          </div>
-        </div>
-
-        ${historyBlock}
-      `;
-    }
-
     function openModal(memberId) {
       const m = allMembers.find(item => item.id === memberId);
       if (!m) return;
       activeModalMemberId = m.id;
-
-      if (!isMemberUnlocked(m)) {
-        document.getElementById("modalContent").innerHTML = `
-          <div style="text-align:center;">
-            <div class="grade-badge grade-${m.gradeInfo.cssKey}" style="margin:0 auto 0.75rem auto; width:56px; height:56px; font-size:1.5rem;">
-              🔒
-            </div>
-            <h2 style="font-size:1.2rem;">${escapeHtml(formatFirstLastName(m.name))}</h2>
-            <p style="color:var(--muted); font-size:0.84rem;">${escapeHtml(m.id)} • ${escapeHtml(m.memberClass)}</p>
-          </div>
-
-          <div class="nis-gate-box">
-            <p>Masukkan <strong>NIS</strong> kamu untuk melihat persentase kehadiran dan total skor.</p>
-            <form class="nis-form" onsubmit="verifyNisAndOpen(event, '${escapeHtml(m.id)}')">
-              <input
-                type="text"
-                id="nisVerifyInput"
-                class="nis-input"
-                inputmode="numeric"
-                autocomplete="off"
-                placeholder="Masukkan NIS..."
-                required
-              >
-              <button type="submit" class="nis-btn">Buka</button>
-            </form>
-            <div id="nisVerifyError" class="nis-error"></div>
-          </div>
-        `;
-        document.getElementById("profileModal").classList.add("active");
-        setTimeout(() => {
-          const el = document.getElementById("nisVerifyInput");
-          if (el) el.focus();
-        }, 50);
-        return;
-      }
-
       renderUnlockedModalBody(m);
       document.getElementById("profileModal").classList.add("active");
     }
@@ -1305,23 +1176,6 @@
 
     document.getElementById("searchInput").addEventListener("input", renderList);
     document.getElementById("gradeFilter").addEventListener("change", renderList);
-
-    document.getElementById("logoutBtn").addEventListener("click", function () {
-      var s = window.ECSession ? ECSession.read() : null;
-      var oldToken = s && s.token;
-      if (window.ECSession) ECSession.clear();
-      if (oldToken && API_URL) {
-        try {
-          fetch(API_URL, {
-            method: "POST",
-            headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify({ action: "logout", token: oldToken }),
-            keepalive: true
-          });
-        } catch (e) {}
-      }
-      location.replace("login.html?next=index.html");
-    });
 
     initApp();
   </script>
