@@ -11,6 +11,7 @@
 
 const ADMIN_TOKEN = "GANTI-TOKEN-INI"; // WAJIB diganti sebelum deploy
 const ADMIN_NAME = "Admin";
+const SCRIPT_VERSION = "1.0.1"; // ganti saat update, untuk cek versi yang aktif lewat ?action=ping
 const TZ = "Asia/Jakarta";
 const MIN_ATTENDANCE_SESSIONS = 21; // 85% dari 24 sesi
 
@@ -50,7 +51,7 @@ function doGet(e) {
     const action = String(p.action || "").trim();
     const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-    if (action === "ping") return json_({ ok: true, service: "english-club" });
+    if (action === "ping") return json_({ ok: true, service: "english-club", version: SCRIPT_VERSION });
 
     // Riwayat poin untuk halaman leaderboard (data ini memang publik di CSV).
     if (action === "logs") {
@@ -139,16 +140,34 @@ function ensureSetup_() {
 
 // Sheets mengubah teks tanggal/jam menjadi objek Date saat dibaca ulang.
 // Dua helper ini menormalkannya kembali ke format teks yang dipakai script + halaman web.
+// Pengecekan dilakukan dua cara (toString tag + parse string) supaya aman di runtime Apps Script.
+function asDate_(v) {
+  if (v && Object.prototype.toString.call(v) === "[object Date]") {
+    const t = v.getTime();
+    if (!isNaN(t)) return v;
+  }
+  return null;
+}
+
 function dateKey_(v) {
-  if (v instanceof Date) return Utilities.formatDate(v, TZ, "yyyy-MM-dd");
+  const d = asDate_(v);
+  if (d) return Utilities.formatDate(d, TZ, "yyyy-MM-dd");
   const s = String(v || "").trim();
-  const m = s.match(/^\d{4}-\d{2}-\d{2}/);
-  return m ? m[0] : s;
+  const m = s.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (m) return m[1];
+  const parsed = new Date(s);
+  if (!isNaN(parsed.getTime())) return Utilities.formatDate(parsed, TZ, "yyyy-MM-dd");
+  return s;
 }
 
 function stampStr_(v) {
-  if (v instanceof Date) return Utilities.formatDate(v, TZ, "yyyy-MM-dd HH:mm");
-  return String(v || "").trim();
+  const d = asDate_(v);
+  if (d) return Utilities.formatDate(d, TZ, "yyyy-MM-dd HH:mm");
+  const s = String(v || "").trim();
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(s)) return s.slice(0, 16);
+  const parsed = new Date(s);
+  if (!isNaN(parsed.getTime())) return Utilities.formatDate(parsed, TZ, "yyyy-MM-dd HH:mm");
+  return s;
 }
 
 function headerIndex_(row) {
