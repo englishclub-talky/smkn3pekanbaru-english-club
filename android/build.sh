@@ -2,15 +2,15 @@
 # Build APK English Club SMKN 3 tanpa Gradle.
 # Kebutuhan: JDK 17, Android SDK (platforms;android-34, build-tools;34.0.0), zip.
 # Variabel wajib: ANDROID_SDK_ROOT, KEYSTORE, KEYSTORE_PASS.
-# Variabel opsional: VERSION_CODE (default 1), VERSION_NAME (default 0.1.0-beta), OUT.
+# Variabel opsional: VERSION_CODE (default 2), VERSION_NAME (default 0.2.0-beta), OUT.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 SDK="${ANDROID_SDK_ROOT:?Set ANDROID_SDK_ROOT}"
 BT="$SDK/build-tools/34.0.0"
 ANDROID_JAR="$SDK/platforms/android-34/android.jar"
-VERSION_CODE="${VERSION_CODE:-1}"
-VERSION_NAME="${VERSION_NAME:-0.1.0-beta}"
+VERSION_CODE="${VERSION_CODE:-2}"
+VERSION_NAME="${VERSION_NAME:-0.2.0-beta}"
 KEYSTORE="${KEYSTORE:?Set KEYSTORE ke file .jks}"
 : "${KEYSTORE_PASS:?Set KEYSTORE_PASS}"
 KEY_ALIAS="${KEY_ALIAS:-ec}"
@@ -28,10 +28,11 @@ mkdir -p "$BUILD/classes" "$BUILD/dex" "$(dirname "$OUT")"
     --version-name "$VERSION_NAME" \
     "$BUILD/res.zip"
 
+mapfile -t JAVA_SRC < <(find "$ROOT/src" -name '*.java' | sort)
 javac -source 8 -target 8 -Xlint:-options \
     -bootclasspath "$ANDROID_JAR" \
     -d "$BUILD/classes" \
-    "$ROOT/src/id/smkn3pekanbaru/englishclub/MainActivity.java"
+    "${JAVA_SRC[@]}"
 
 jar cf "$BUILD/classes.jar" -C "$BUILD/classes" .
 "$BT/d8" --release --lib "$ANDROID_JAR" --min-api 26 --output "$BUILD/dex" "$BUILD/classes.jar"
