@@ -9,9 +9,12 @@
  * - Menulis log + menghitung ulang Total_Points, Grade, Status_Label di tab Members.
  */
 
-const ADMIN_TOKEN = "GANTI-TOKEN-INI"; // WAJIB diganti sebelum deploy
+const ADMIN_TOKEN = "GANTI-TOKEN-INI"; // token lama (kompatibilitas); login utama pakai email + password
+const ADMIN_EMAIL = "endixardian@gmail.com"; // email admin
+const ADMIN_PASSWORD = "GANTI-PASSWORD-ADMIN"; // WAJIB diganti sebelum deploy
 const ADMIN_NAME = "Admin";
-const SCRIPT_VERSION = "1.0.1"; // ganti saat update, untuk cek versi yang aktif lewat ?action=ping
+const SCRIPT_VERSION = "1.1.0"; // ganti saat update, untuk cek versi yang aktif lewat ?action=ping
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // sesi login berlaku 30 hari
 const TZ = "Asia/Jakarta";
 const MIN_ATTENDANCE_SESSIONS = 21; // 85% dari 24 sesi
 
@@ -63,10 +66,12 @@ function doGet(e) {
       });
     }
 
-    if (p.token !== ADMIN_TOKEN) return json_({ ok: false, error: "Token admin salah." });
+    const email = sessionEmail_(p.token);
+    if (!email) return json_({ ok: false, error: "Sesi tidak valid. Silakan masuk lagi." });
 
     ensureSetup_();
 
+    if (action === "me") return json_({ ok: true, email: email });
     if (action === "rules") return json_({ ok: true, rules: readRules_(ss) });
     if (action === "members") return json_({ ok: true, members: readMembers_(ss) });
     return json_({ ok: false, error: "Aksi tidak dikenal." });
@@ -84,8 +89,14 @@ function doPost(e) {
       return json_({ ok: false, error: "Format data tidak valid." });
     }
 
-    if (body.token !== ADMIN_TOKEN) return json_({ ok: false, error: "Token admin salah." });
-    if (body.action !== "addScore") return json_({ ok: false, error: "Aksi tidak dikenal." });
+    const action = String(body.action || "").trim();
+    if (action === "login") return json_(login_(body));
+
+    const email = sessionEmail_(body.token);
+    if (!email) return json_({ ok: false, error: "Sesi tidak valid. Silakan masuk lagi." });
+
+    if (action === "logout") return json_(logout_(body.token));
+    if (action !== "addScore") return json_({ ok: false, error: "Aksi tidak dikenal." });
 
     const lock = LockService.getScriptLock();
     lock.waitLock(15000);
@@ -102,6 +113,67 @@ function doPost(e) {
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
+}
+
+/* ============================ SESI LOGIN ============================ */
+
+function login_(body) {
+  const email = String(body.email || "").trim().toLowerCase();
+  const password = String(body.password || "");
+  if (!ADMIN_EMAIL || !ADMIN_PASSWORD || email !== ADMIN_EMAIL.toLowerCase() || password !== ADMIN_PASSWORD) {
+    return { ok: false, error: "Email atau password salah." };
+  }
+  const token = createSession_(ADMIN_EMAIL.toLowerCase());
+  return { ok: true, token: token, email: ADMIN_EMAIL.toLowerCase(), expiresIn: Math.floor(SESSION_TTL_MS / 1000) };
+}
+
+function logout_(token) {
+  if (token && token !== ADMIN_TOKEN) {
+    PropertiesService.getScriptProperties().deleteProperty("sess_" + token);
+  }
+  return { ok: true };
+}
+
+function createSession_(email) {
+  const props = PropertiesService.getScriptProperties();
+  cleanupSessions_(props);
+  const token = Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, "");
+  props.setProperty("sess_" + token, JSON.stringify({ email: email, exp: Date.now() + SESSION_TTL_MS }));
+  return token;
+}
+
+function sessionEmail_(token) {
+  const t = String(token || "").trim();
+  if (!t) return "";
+  if (t === ADMIN_TOKEN) return ADMIN_EMAIL.toLowerCase();
+  const props = PropertiesService.getScriptProperties();
+  const raw = props.getProperty("sess_" + t);
+  if (!raw) return "";
+  try {
+    const s = JSON.parse(raw);
+    if (!s || !s.exp || s.exp < Date.now()) {
+      props.deleteProperty("sess_" + t);
+      return "";
+    }
+    return String(s.email || ADMIN_EMAIL).toLowerCase();
+  } catch (err) {
+    props.deleteProperty("sess_" + t);
+    return "";
+  }
+}
+
+function cleanupSessions_(props) {
+  const all = props.getProperties();
+  const now = Date.now();
+  Object.keys(all).forEach(function (k) {
+    if (k.indexOf("sess_") !== 0) return;
+    try {
+      const s = JSON.parse(all[k]);
+      if (!s || !s.exp || s.exp < now) props.deleteProperty(k);
+    } catch (err) {
+      props.deleteProperty(k);
+    }
+  });
 }
 
 /* ============================ SETUP ============================ */
