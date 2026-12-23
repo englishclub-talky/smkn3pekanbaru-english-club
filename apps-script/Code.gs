@@ -137,6 +137,20 @@ function ensureSetup_() {
 
 /* ============================ BACA DATA ============================ */
 
+// Sheets mengubah teks tanggal/jam menjadi objek Date saat dibaca ulang.
+// Dua helper ini menormalkannya kembali ke format teks yang dipakai script + halaman web.
+function dateKey_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, "yyyy-MM-dd");
+  const s = String(v || "").trim();
+  const m = s.match(/^\d{4}-\d{2}-\d{2}/);
+  return m ? m[0] : s;
+}
+
+function stampStr_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, "yyyy-MM-dd HH:mm");
+  return String(v || "").trim();
+}
+
 function headerIndex_(row) {
   const idx = {};
   for (let i = 0; i < row.length; i++) idx[String(row[i]).trim()] = i;
@@ -214,7 +228,7 @@ function readAttendanceLogs_(ss) {
     out.push({
       Member_ID: String(r[c["Member_ID"]] || "").trim(),
       Status: String(r[c["Status"]] || "").trim(),
-      Timestamp: String(r[c["Timestamp"]] || "").trim(),
+      Timestamp: stampStr_(r[c["Timestamp"]]),
       Points: Number(r[c["Points"]]) || 0
     });
   }
@@ -233,7 +247,7 @@ function readActivityLogs_(ss) {
       Member_ID: String(r[c["Member_ID"]] || "").trim(),
       Category: String(r[c["Category"]] || "").trim(),
       Notes: String(r[c["Notes"]] || "").trim(),
-      Date: String(r[c["Date"]] || "").trim(),
+      Date: dateKey_(r[c["Date"]]),
       Points: Number(r[c["Points"]]) || 0
     });
   }
@@ -298,7 +312,7 @@ function addScore_(body) {
     for (let i = 1; i < attValues.length; i++) {
       const r = attValues[i];
       if (String(r[ac["Member_ID"]] || "").trim().toUpperCase() === memberId &&
-          String(r[ac["Date"]] || "").trim() === today) {
+          dateKey_(r[ac["Date"]]) === today) {
         return { ok: false, error: "Kehadiran " + found.member.name + " sudah dicatat hari ini." };
       }
     }
@@ -309,7 +323,7 @@ function addScore_(body) {
       const r = actValues[i];
       if (String(r[cc["Member_ID"]] || "").trim().toUpperCase() === memberId &&
           String(r[cc["Rule_ID"]] || "").trim().toUpperCase() === rule.id.toUpperCase() &&
-          String(r[cc["Date"]] || "").trim() === today) {
+          dateKey_(r[cc["Date"]]) === today) {
         return {
           ok: false,
           error: "Aturan \"" + rule.label + "\" untuk " + found.member.name + " sudah dicatat hari ini."
