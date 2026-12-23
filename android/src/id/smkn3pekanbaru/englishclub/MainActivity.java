@@ -8,6 +8,7 @@ import android.app.ProgressDialog;
 import android.content.ActivityNotFoundException;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.net.Uri;
@@ -47,8 +48,13 @@ public class MainActivity extends Activity {
     private static final String BASE_URL = "https://englishclub-talky.github.io/smkn3pekanbaru-english-club/";
     private static final String URL_ADMIN = BASE_URL + "admin.html";
     private static final String URL_BOARD = BASE_URL + "index.html";
-    private static final String APP_VERSION = "0.2.0-beta";
+    private static final String APP_VERSION = "0.3.0-beta";
     private static final String UPDATE_API = "https://api.github.com/repos/englishclub-talky/smkn3pekanbaru-english-club/releases?per_page=20";
+    private static final String PREFS = "ec_update";
+    private static final String KEY_CHANNEL = "channel";
+    private static final String KEY_SKIPPED = "skipped_version";
+    private static final String CHANNEL_STABLE = "stable";
+    private static final String CHANNEL_BETA = "beta";
 
     private static final int REQ_CAMERA_WEB = 41;
 
@@ -213,6 +219,35 @@ public class MainActivity extends Activity {
 
     /* ============================ UPDATE APLIKASI ============================ */
 
+    private SharedPreferences updatePrefs() {
+        return getSharedPreferences(PREFS, MODE_PRIVATE);
+    }
+
+    private String getChannel() {
+        String c = updatePrefs().getString(KEY_CHANNEL, CHANNEL_STABLE);
+        return CHANNEL_BETA.equals(c) ? CHANNEL_BETA : CHANNEL_STABLE;
+    }
+
+    private void setChannel(String channel) {
+        updatePrefs().edit().putString(KEY_CHANNEL, channel).apply();
+    }
+
+    private void toggleChannel() {
+        setChannel(CHANNEL_BETA.equals(getChannel()) ? CHANNEL_STABLE : CHANNEL_BETA);
+    }
+
+    private static String channelLabel(String channel) {
+        return CHANNEL_BETA.equals(channel) ? "Beta" : "Stabil";
+    }
+
+    private String getSkippedVersion() {
+        return updatePrefs().getString(KEY_SKIPPED, "");
+    }
+
+    private void setSkippedVersion(String version) {
+        updatePrefs().edit().putString(KEY_SKIPPED, version == null ? "" : version).apply();
+    }
+
     private void checkForUpdate(final boolean manual) {
         if (updateBusy) return;
         updateBusy = true;
@@ -220,15 +255,20 @@ public class MainActivity extends Activity {
             tabUpdate.setTextColor(COL_UPDATE);
             Toast.makeText(this, "Memeriksa update...", Toast.LENGTH_SHORT).show();
         }
+        final String channel = getChannel();
         new Thread(new Runnable() {
             @Override
             public void run() {
                 UpdateInfo found = null;
                 String error = null;
                 try {
-                    found = fetchLatestUpdate();
+                    found = fetchLatestUpdate(channel);
                 } catch (Exception e) {
                     error = e.getMessage();
+                }
+                // Versi yang sudah ditolak lewat tombol "Nanti" tidak ditawarkan lagi otomatis.
+                if (!manual && found != null && found.version.equals(getSkippedVersion())) {
+                    found = null;
                 }
                 final UpdateInfo info = found;
                 final String err = error;
@@ -239,12 +279,12 @@ public class MainActivity extends Activity {
                         tabUpdate.setTextColor(COL_MUTED);
                         if (isFinishing() || isDestroyed()) return;
                         if (info != null) {
-                            showUpdateDialog(info);
+                            showUpdateDialog(info, channel);
                         } else if (manual) {
                             if (err != null) {
                                 showMessage("Gagal cek update", "Tidak bisa menghubungi server update. Periksa internet lalu coba lagi.");
                             } else {
-                                showMessage("Sudah terbaru", "Kamu memakai versi " + APP_VERSION + ". Belum ada update baru.");
+                                showUpToDateDialog(channel);
                             }
                         }
                     }
@@ -253,7 +293,8 @@ public class MainActivity extends Activity {
         }, "update-check").start();
     }
 
-    private UpdateInfo fetchLatestUpdate() throws Exception {
+    private UpdateInfo fetchLatestUpdate(String channel) throws Exception {
+        boolean allowBeta = CHANNEL_BETA.equals(channel);
         String json = httpGet(UPDATE_API);
         JSONArray releases = new JSONArray(json);
         UpdateInfo best = null;
@@ -262,6 +303,8 @@ public class MainActivity extends Activity {
             if (rel.optBoolean("draft", false)) continue;
             String version = normalizeVersion(rel.optString("tag_name", ""));
             if (version.length() == 0) continue;
+            boolean preRelease = rel.optBoolean("prerelease", false) || version.indexOf('-') >= 0;
+            if (!allowBeta && preRelease) continue; // saluran Stabil hanya menerima rilis final
             if (compareVersions(version, APP_VERSION) <= 0) continue;
 
             JSONArray assets = rel.optJSONArray("assets");
@@ -391,20 +434,23 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void showUpdateDialog(final UpdateInfo info) {
+    private void showUpdateDialog(final UpdateInfo info, final String channel) {
         if (isFinishing()) return;
         String sizeText = info.size > 0
                 ? String.format(Locale.US, "%.0f KB", info.size / 1024.0)
                 : "";
         String notes = info.notes == null ? "" : info.notes.trim();
         if (notes.length() > 700) notes = notes.substring(0, 700) + "...";
+        boolean beta = info.version.indexOf('-') >= 0;
         StringBuilder msg = new StringBuilder();
         msg.append("Versi terpasang: ").append(APP_VERSION).append("\n");
         msg.append("Versi baru: ").append(info.version);
         if (sizeText.length() > 0) msg.append(" (").append(sizeText).append(")");
+        msg.append("\nSaluran: ").append(channelLabel(channel));
         if (notes.length() > 0) msg.append("\n\n").append(notes);
+        String other = CHANNEL_BETA.equals(channel) ? "Stabil" : "Beta";
         new AlertDialog.Builder(this)
-                .setTitle("Update tersedia")
+                .setTitle(beta ? "Update beta tersedia" : "Update tersedia")
                 .setMessage(msg.toString())
                 .setPositiveButton("Perbarui", new DialogInterface.OnClickListener() {
                     @Override
@@ -412,7 +458,40 @@ public class MainActivity extends Activity {
                         startUpdate(info);
                     }
                 })
-                .setNegativeButton("Nanti", null)
+                .setNeutralButton("Ganti ke " + other, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        toggleChannel();
+                        checkForUpdate(true);
+                    }
+                })
+                .setNegativeButton("Nanti", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        setSkippedVersion(info.version);
+                    }
+                })
+                .show();
+    }
+
+    private void showUpToDateDialog(final String channel) {
+        if (isFinishing()) return;
+        String other = CHANNEL_BETA.equals(channel) ? "Stabil" : "Beta";
+        String info = CHANNEL_BETA.equals(channel)
+                ? "Beta: rilis uji ikut ditawarkan."
+                : "Stabil: hanya rilis final yang ditawarkan.";
+        String msg = "Kamu memakai versi " + APP_VERSION + ".\nSaluran update: " + channelLabel(channel) + ".\n" + info;
+        new AlertDialog.Builder(this)
+                .setTitle("Sudah terbaru")
+                .setMessage(msg)
+                .setPositiveButton("OK", null)
+                .setNeutralButton("Ganti ke " + other, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        toggleChannel();
+                        checkForUpdate(true);
+                    }
+                })
                 .show();
     }
 
