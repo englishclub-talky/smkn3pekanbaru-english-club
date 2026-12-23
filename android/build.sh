@@ -2,15 +2,15 @@
 # Build APK English Club SMKN 3 tanpa Gradle.
 # Kebutuhan: JDK 17, Android SDK (platforms;android-34, build-tools;34.0.0), zip.
 # Variabel wajib: ANDROID_SDK_ROOT, KEYSTORE, KEYSTORE_PASS.
-# Variabel opsional: VERSION_CODE (default 2), VERSION_NAME (default 0.2.0-beta), OUT.
+# Variabel opsional: VERSION_CODE (default 3), VERSION_NAME (default 0.3.0-beta), OUT.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 SDK="${ANDROID_SDK_ROOT:?Set ANDROID_SDK_ROOT}"
 BT="$SDK/build-tools/34.0.0"
 ANDROID_JAR="$SDK/platforms/android-34/android.jar"
-VERSION_CODE="${VERSION_CODE:-2}"
-VERSION_NAME="${VERSION_NAME:-0.2.0-beta}"
+VERSION_CODE="${VERSION_CODE:-3}"
+VERSION_NAME="${VERSION_NAME:-0.3.0-beta}"
 KEYSTORE="${KEYSTORE:?Set KEYSTORE ke file .jks}"
 : "${KEYSTORE_PASS:?Set KEYSTORE_PASS}"
 KEY_ALIAS="${KEY_ALIAS:-ec}"
