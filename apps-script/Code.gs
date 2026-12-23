@@ -13,8 +13,12 @@ const ADMIN_TOKEN = "GANTI-TOKEN-INI"; // token lama (kompatibilitas); login uta
 const ADMIN_EMAIL = "endixardian@gmail.com"; // email admin
 const ADMIN_PASSWORD = "GANTI-PASSWORD-ADMIN"; // WAJIB diganti sebelum deploy
 const ADMIN_NAME = "Admin";
-const SCRIPT_VERSION = "1.1.0"; // ganti saat update, untuk cek versi yang aktif lewat ?action=ping
+const SCRIPT_VERSION = "1.3.0"; // ganti saat update, untuk cek versi yang aktif lewat ?action=ping
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // sesi login berlaku 30 hari
+const LOGIN_MAX_ATTEMPTS = 5; // jumlah salah password sebelum dikunci
+const LOGIN_LOCK_MS = 5 * 60 * 1000; // lama kunci: 5 menit
+const LOGIN_GUARD_KEY = "login_guard"; // kunci status percobaan login di ScriptProperties
+const RECENT_ENTRIES_LIMIT = 40; // jumlah entri terbaru untuk fitur koreksi/undo di admin
 const TZ = "Asia/Jakarta";
 const MIN_ATTENDANCE_SESSIONS = 21; // 85% dari 24 sesi
 
@@ -74,6 +78,7 @@ function doGet(e) {
     if (action === "me") return json_({ ok: true, email: email });
     if (action === "rules") return json_({ ok: true, rules: readRules_(ss) });
     if (action === "members") return json_({ ok: true, members: readMembers_(ss) });
+    if (action === "history") return json_({ ok: true, entries: readRecentEntries_(ss) });
     return json_({ ok: false, error: "Aksi tidak dikenal." });
   } catch (err) {
     return json_({ ok: false, error: "Server error: " + err.message });
@@ -90,18 +95,28 @@ function doPost(e) {
     }
 
     const action = String(body.action || "").trim();
-    if (action === "login") return json_(login_(body));
+    if (action === "login") {
+      const lock = LockService.getScriptLock();
+      lock.waitLock(15000);
+      try {
+        return json_(login_(body));
+      } finally {
+        lock.releaseLock();
+      }
+    }
 
     const email = sessionEmail_(body.token);
     if (!email) return json_({ ok: false, error: "Sesi tidak valid. Silakan masuk lagi." });
 
     if (action === "logout") return json_(logout_(body.token));
-    if (action !== "addScore") return json_({ ok: false, error: "Aksi tidak dikenal." });
+    if (action !== "addScore" && action !== "deleteScore") {
+      return json_({ ok: false, error: "Aksi tidak dikenal." });
+    }
 
     const lock = LockService.getScriptLock();
     lock.waitLock(15000);
     try {
-      return json_(addScore_(body));
+      return json_(action === "addScore" ? addScore_(body) : deleteScore_(body));
     } finally {
       lock.releaseLock();
     }
@@ -120,11 +135,63 @@ function json_(obj) {
 function login_(body) {
   const email = String(body.email || "").trim().toLowerCase();
   const password = String(body.password || "");
-  if (!ADMIN_EMAIL || !ADMIN_PASSWORD || email !== ADMIN_EMAIL.toLowerCase() || password !== ADMIN_PASSWORD) {
-    return { ok: false, error: "Email atau password salah." };
+  const props = PropertiesService.getScriptProperties();
+  const now = Date.now();
+  const guard = readLoginGuard_(props);
+
+  // Masih terkunci: tolak semua percobaan, termasuk password yang benar.
+  if (guard.lockedUntil > now) {
+    const waitSec = Math.ceil((guard.lockedUntil - now) / 1000);
+    return { ok: false, error: "Terlalu banyak percobaan login. Coba lagi dalam " + waitText_(waitSec) + "." };
   }
+  // Kunci sudah lewat: mulai hitungan dari nol.
+  if (guard.lockedUntil > 0) {
+    guard.failures = 0;
+    guard.lockedUntil = 0;
+  }
+
+  const valid = !!ADMIN_EMAIL && !!ADMIN_PASSWORD &&
+    email === ADMIN_EMAIL.toLowerCase() && password === ADMIN_PASSWORD;
+  if (!valid) {
+    guard.failures += 1;
+    if (guard.failures >= LOGIN_MAX_ATTEMPTS) {
+      guard.failures = 0;
+      guard.lockedUntil = now + LOGIN_LOCK_MS;
+      saveLoginGuard_(props, guard);
+      return { ok: false, error: "Terlalu banyak percobaan login. Coba lagi dalam " + waitText_(Math.ceil(LOGIN_LOCK_MS / 1000)) + "." };
+    }
+    saveLoginGuard_(props, guard);
+    return { ok: false, error: "Email atau password salah. Sisa percobaan: " + (LOGIN_MAX_ATTEMPTS - guard.failures) + "." };
+  }
+
+  props.deleteProperty(LOGIN_GUARD_KEY);
   const token = createSession_(ADMIN_EMAIL.toLowerCase());
   return { ok: true, token: token, email: ADMIN_EMAIL.toLowerCase(), expiresIn: Math.floor(SESSION_TTL_MS / 1000) };
+}
+
+function readLoginGuard_(props) {
+  const guard = { failures: 0, lockedUntil: 0 };
+  try {
+    const raw = props.getProperty(LOGIN_GUARD_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (p && typeof p.failures === "number" && p.failures > 0) guard.failures = Math.floor(p.failures);
+      if (p && typeof p.lockedUntil === "number" && p.lockedUntil > 0) guard.lockedUntil = p.lockedUntil;
+    }
+  } catch (err) {
+    // Data rusak: anggap belum ada percobaan gagal.
+  }
+  return guard;
+}
+
+function saveLoginGuard_(props, guard) {
+  props.setProperty(LOGIN_GUARD_KEY, JSON.stringify(guard));
+}
+
+function waitText_(sec) {
+  const s = Math.max(1, Math.ceil(Number(sec) || 0));
+  if (s >= 60) return Math.ceil(s / 60) + " menit";
+  return s + " detik";
 }
 
 function logout_(token) {
@@ -343,6 +410,189 @@ function readActivityLogs_(ss) {
     });
   }
   return out;
+}
+
+/* ============================ KOREKSI / UNDO POIN ============================ */
+
+/** Daftar entri terbaru dari Attendance dan Activity_Log, terbaru dulu. */
+function readRecentEntries_(ss) {
+  const names = {};
+  readMembers_(ss).forEach(function (m) {
+    names[m.id.toUpperCase()] = m.name;
+  });
+
+  const entries = [];
+
+  const attSh = ss.getSheetByName(ATTENDANCE_SHEET);
+  if (attSh && attSh.getLastRow() > 1) {
+    const values = attSh.getDataRange().getValues();
+    const c = headerIndex_(values[0]);
+    for (let i = 1; i < values.length; i++) {
+      const r = values[i];
+      const id = String(r[c["Member_ID"]] || "").trim().toUpperCase();
+      if (!id) continue;
+      entries.push({
+        type: "attendance",
+        row: i + 1,
+        memberId: id,
+        memberName: names[id] || "",
+        ruleId: String(r[c["Rule_ID"]] || "").trim(),
+        label: String(r[c["Status"]] || "").trim(),
+        points: Number(r[c["Points"]]) || 0,
+        note: String(r[c["Note"]] || "").trim(),
+        timestamp: stampStr_(r[c["Timestamp"]]),
+        recordedBy: String(r[c["Recorded_By"]] || "").trim()
+      });
+    }
+  }
+
+  const actSh = ss.getSheetByName(ACTIVITY_SHEET);
+  if (actSh && actSh.getLastRow() > 1) {
+    const values = actSh.getDataRange().getValues();
+    const c = headerIndex_(values[0]);
+    for (let i = 1; i < values.length; i++) {
+      const r = values[i];
+      const id = String(r[c["Member_ID"]] || "").trim().toUpperCase();
+      if (!id) continue;
+      entries.push({
+        type: "activity",
+        row: i + 1,
+        memberId: id,
+        memberName: names[id] || "",
+        ruleId: String(r[c["Rule_ID"]] || "").trim(),
+        label: String(r[c["Category"]] || "").trim(),
+        points: Number(r[c["Points"]]) || 0,
+        note: String(r[c["Notes"]] || "").trim(),
+        timestamp: dateKey_(r[c["Date"]]),
+        recordedBy: String(r[c["Recorded_By"]] || "").trim()
+      });
+    }
+  }
+
+  entries.sort(function (a, b) {
+    if (a.timestamp !== b.timestamp) return a.timestamp < b.timestamp ? 1 : -1;
+    return b.row - a.row;
+  });
+  return entries.slice(0, RECENT_ENTRIES_LIMIT);
+}
+
+/** Hapus satu baris log, lalu hitung ulang total anggota dari kedua sheet log. */
+function deleteScore_(body) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  ensureSetup_();
+
+  const rawId = String(body.memberId || "").trim();
+  const idMatch = rawId.match(/EC-\d+/i);
+  const memberId = (idMatch ? idMatch[0] : rawId).toUpperCase();
+  const type = String(body.type || "").trim().toLowerCase();
+  const row = parseInt(body.row, 10);
+  const ruleId = String(body.ruleId || "").trim().toUpperCase();
+
+  if (!memberId) return { ok: false, error: "Member ID kosong." };
+  if (type !== "attendance" && type !== "activity") return { ok: false, error: "Jenis entri tidak dikenal." };
+  if (!row || row < 2) return { ok: false, error: "Nomor baris tidak valid." };
+
+  const found = findMemberRow_(ss, memberId);
+  if (!found) return { ok: false, error: "Anggota tidak ditemukan: " + memberId };
+
+  const sheetName = type === "attendance" ? ATTENDANCE_SHEET : ACTIVITY_SHEET;
+  const sh = ss.getSheetByName(sheetName);
+  if (!sh || row > sh.getLastRow()) {
+    return { ok: false, error: "Entri tidak ditemukan. Muat ulang riwayat." };
+  }
+
+  const values = sh.getDataRange().getValues();
+  const r = values[row - 1];
+  if (!r) {
+    return { ok: false, error: "Entri tidak ditemukan. Muat ulang riwayat." };
+  }
+  const c = headerIndex_(values[0]);
+  const rowMember = String(r[c["Member_ID"]] || "").trim().toUpperCase();
+  const rowRule = String(r[c["Rule_ID"]] || "").trim().toUpperCase();
+  if (rowMember !== memberId || (ruleId && rowRule !== ruleId)) {
+    return { ok: false, error: "Data di baris itu sudah berubah. Muat ulang riwayat." };
+  }
+
+  const isAttendance = type === "attendance";
+  const removed = {
+    date: isAttendance ? dateKey_(r[c["Date"]]) : dateKey_(r[c["Date"]]),
+    timestamp: isAttendance ? stampStr_(r[c["Timestamp"]]) : dateKey_(r[c["Date"]]),
+    memberId: memberId,
+    memberName: found.member.name,
+    ruleId: rowRule,
+    label: String(r[c[isAttendance ? "Status" : "Category"]] || "").trim(),
+    points: Number(r[c["Points"]]) || 0,
+    note: String(r[c[isAttendance ? "Note" : "Notes"]] || "").trim()
+  };
+
+  sh.deleteRow(row);
+
+  const counts = recalcCounts_(ss, memberId);
+  const newTotal = Math.max(0, counts.attPts + counts.bonus);
+  const g = computeGrade_(counts.att, newTotal, counts.attPts, counts.bonus);
+
+  const m = found.member;
+  const mc = found.col;
+  const mr = found.rowIndex;
+  found.sheet.getRange(mr, mc["Total_Attendance"] + 1).setValue(counts.att);
+  found.sheet.getRange(mr, mc["Attendance_Points"] + 1).setValue(counts.attPts);
+  found.sheet.getRange(mr, mc["Bonus_Points"] + 1).setValue(counts.bonus);
+  found.sheet.getRange(mr, mc["Total_Points"] + 1).setValue(newTotal);
+  found.sheet.getRange(mr, mc["Grade"] + 1).setValue(g.grade);
+  found.sheet.getRange(mr, mc["Status_Label"] + 1).setValue(g.label);
+
+  return {
+    ok: true,
+    message: "Entri dibatalkan: " + removed.label + " (" + (removed.points > 0 ? "+" : "") + removed.points + ").",
+    removed: removed,
+    totalBefore: m.totalPoints,
+    totalAfter: newTotal,
+    member: {
+      id: memberId,
+      name: m.name,
+      className: m.className,
+      nis: m.nis,
+      totalAttendance: counts.att,
+      attendancePoints: counts.attPts,
+      bonusPoints: counts.bonus,
+      totalPoints: newTotal,
+      grade: g.grade,
+      statusLabel: g.label
+    }
+  };
+}
+
+/** Hitung ulang kehadiran dan poin anggota langsung dari tab Attendance dan Activity_Log. */
+function recalcCounts_(ss, memberId) {
+  const target = String(memberId || "").toUpperCase();
+  let att = 0;
+  let attPts = 0;
+  let bonus = 0;
+
+  const attSh = ss.getSheetByName(ATTENDANCE_SHEET);
+  if (attSh && attSh.getLastRow() > 1) {
+    const values = attSh.getDataRange().getValues();
+    const c = headerIndex_(values[0]);
+    for (let i = 1; i < values.length; i++) {
+      const r = values[i];
+      if (String(r[c["Member_ID"]] || "").trim().toUpperCase() !== target) continue;
+      att += 1;
+      attPts += Number(r[c["Points"]]) || 0;
+    }
+  }
+
+  const actSh = ss.getSheetByName(ACTIVITY_SHEET);
+  if (actSh && actSh.getLastRow() > 1) {
+    const values = actSh.getDataRange().getValues();
+    const c = headerIndex_(values[0]);
+    for (let i = 1; i < values.length; i++) {
+      const r = values[i];
+      if (String(r[c["Member_ID"]] || "").trim().toUpperCase() !== target) continue;
+      bonus += Number(r[c["Points"]]) || 0;
+    }
+  }
+
+  return { att: att, attPts: attPts, bonus: bonus };
 }
 
 /* ============================ HITUNG GRADE ============================ */
