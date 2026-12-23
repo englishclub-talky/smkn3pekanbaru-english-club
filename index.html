@@ -379,6 +379,21 @@
       color: var(--grade-a);
     }
 
+    .rule-neg {
+      color: var(--grade-f);
+    }
+
+    .rules-subtitle {
+      font-size: 0.95rem;
+      margin: 1.15rem 0 0.7rem 0;
+    }
+
+    .rules-note {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 0.7rem;
+    }
+
     .modal-backdrop {
       display: none;
       position: fixed;
@@ -638,6 +653,14 @@
         <div class="rule-item"><span>Storytelling / Vocab Challenge</span><span class="rule-pts">+15 pts</span></div>
         <div class="rule-item"><span>Volunteer / Ice Breaking</span><span class="rule-pts">+10 pts</span></div>
       </div>
+      <h3 class="rules-subtitle">⚠️ Deductions</h3>
+      <div class="rules-grid">
+        <div class="rule-item"><span>Absen tanpa kabar (alpha)</span><span class="rule-pts rule-neg">−10 pts</span></div>
+        <div class="rule-item"><span>Keluar lebih awal / tidak ikut sampai selesai</span><span class="rule-pts rule-neg">−5 pts</span></div>
+        <div class="rule-item"><span>Tidak mengerjakan tugas</span><span class="rule-pts rule-neg">−5 pts</span></div>
+        <div class="rule-item"><span>Melanggar aturan / mengganggu sesi</span><span class="rule-pts rule-neg">−10 pts</span></div>
+      </div>
+      <p class="rules-note">Total poin tidak bisa turun di bawah 0. Grade: A ≥ 250 poin + kehadiran ≥ 85% (21/24 sesi), B ≥ 180, C ≥ 110, D ≥ 50, F &lt; 50.</p>
     </section>
   </div>
 
@@ -653,6 +676,10 @@
     // Optional: set published CSV URLs for Attendance & Activity_Log tabs to display per-session log items
     const ATTENDANCE_CSV_URL = "";
     const ACTIVITY_LOG_CSV_URL = "";
+    // Optional: URL Web App Apps Script (sama dengan API_URL di admin.html).
+    // Kalau diisi, riwayat poin diambil dari Apps Script dan leaderboard refresh otomatis.
+    const API_URL = "";
+    const REFRESH_INTERVAL_MS = 20000;
 
     const TOTAL_MEETINGS = 24;
     const MIN_ATTENDANCE_RATIO = 0.85; // 21 out of 24 sessions (87.5%)
@@ -671,6 +698,7 @@
     let allMembers = [];
     let attendanceLogs = [];
     let activityLogs = [];
+    let activeModalMemberId = null;
     const unlockedMemberIds = new Set();
 
     function escapeHtml(str) {
@@ -726,44 +754,34 @@
       const attPct = getAttendanceRate(att);
       const meetsAttendanceGate = attRatio >= MIN_ATTENDANCE_RATIO;
 
-      const sheetGrade = String(member.sheetGrade || "").trim();
-      const sheetStatus = String(member.sheetStatus || "").trim();
+      // Grade selalu dihitung dari poin dan kehadiran (bukan dari kolom Grade sheet yang bisa basi).
+      const attPts = Number(member.attendancePoints) || 0;
+      const bonusPts = Number(member.bonusPoints) || 0;
 
-      let grade = sheetGrade;
-      let label = sheetStatus;
+      let grade;
+      let label;
 
-      if (!grade) {
-        if (att === 0 && pts === 0) {
-          grade = "-";
-        } else if (pts >= 250 && meetsAttendanceGate) {
-          grade = "A";
-        } else if (pts >= 180) {
-          grade = "B";
-        } else if (pts >= 110) {
-          grade = "C";
-        } else if (pts >= 50) {
-          grade = "D";
-        } else {
-          grade = "F";
-        }
-      }
-
-      if (!label) {
-        if (grade === "-") {
-          label = "New";
-        } else if (grade === "A") {
-          label = "Outstanding";
-        } else if (grade === "B" && pts >= 250 && !meetsAttendanceGate) {
-          label = "High Score (Attendance < 85%)";
-        } else if (grade === "B") {
-          label = "Very Good";
-        } else if (grade === "C") {
-          label = "Good / Active";
-        } else if (grade === "D") {
-          label = "Needs Improvement";
-        } else {
-          label = "At Risk";
-        }
+      if (att === 0 && pts === 0 && attPts === 0 && bonusPts === 0) {
+        grade = "-";
+        label = "New";
+      } else if (pts >= 250 && meetsAttendanceGate) {
+        grade = "A";
+        label = "Outstanding";
+      } else if (pts >= 250) {
+        grade = "B";
+        label = "High Score (Attendance < 85%)";
+      } else if (pts >= 180) {
+        grade = "B";
+        label = "Very Good";
+      } else if (pts >= 110) {
+        grade = "C";
+        label = "Good / Active";
+      } else if (pts >= 50) {
+        grade = "D";
+        label = "Needs Improvement";
+      } else {
+        grade = "F";
+        label = "At Risk";
       }
 
       const isAttendanceBlocked =
@@ -883,6 +901,36 @@
       }
     }
 
+    async function loadLogs() {
+      if (API_URL) {
+        try {
+          const separator = API_URL.includes("?") ? "&" : "?";
+          const res = await fetch(`${API_URL}${separator}action=logs&t=${Date.now()}`);
+          const data = await res.json();
+          if (data && data.ok) {
+            return { attendance: data.attendance || [], activity: data.activity || [] };
+          }
+        } catch (e) {
+          // fallback ke CSV di bawah
+        }
+      }
+      const [attRows, actRows] = await Promise.all([
+        fetchCsvIfConfigured(ATTENDANCE_CSV_URL),
+        fetchCsvIfConfigured(ACTIVITY_LOG_CSV_URL)
+      ]);
+      return { attendance: attRows, activity: actRows };
+    }
+
+    async function fetchMembersData() {
+      const separator = GOOGLE_SHEET_CSV_URL.includes("?") ? "&" : "?";
+      const [membersRes, logs] = await Promise.all([
+        fetch(`${GOOGLE_SHEET_CSV_URL}${separator}t=${Date.now()}`),
+        loadLogs()
+      ]);
+      const csvText = await membersRes.text();
+      return { members: parseCSV(csvText), logs };
+    }
+
     async function initApp() {
       if (!GOOGLE_SHEET_CSV_URL) {
         document.getElementById("demo-notice").style.display = "block";
@@ -891,17 +939,11 @@
       }
 
       try {
-        const separator = GOOGLE_SHEET_CSV_URL.includes("?") ? "&" : "?";
-        const [membersRes, attRows, actRows] = await Promise.all([
-          fetch(`${GOOGLE_SHEET_CSV_URL}${separator}t=${Date.now()}`),
-          fetchCsvIfConfigured(ATTENDANCE_CSV_URL),
-          fetchCsvIfConfigured(ACTIVITY_LOG_CSV_URL)
-        ]);
-        const csvText = await membersRes.text();
-        attendanceLogs = attRows;
-        activityLogs = actRows;
-        const parsed = parseCSV(csvText);
-        processMembers(parsed);
+        const { members, logs } = await fetchMembersData();
+        attendanceLogs = logs.attendance;
+        activityLogs = logs.activity;
+        processMembers(members);
+        setInterval(refreshLiveData, REFRESH_INTERVAL_MS);
       } catch (err) {
         console.error("Failed to load CSV:", err);
         document.getElementById("memberList").innerHTML =
@@ -909,7 +951,19 @@
       }
     }
 
-    function processMembers(data) {
+    async function refreshLiveData() {
+      if (!GOOGLE_SHEET_CSV_URL || document.hidden) return;
+      try {
+        const { members, logs } = await fetchMembersData();
+        attendanceLogs = logs.attendance;
+        activityLogs = logs.activity;
+        if (members.length > 0) processMembers(members, true);
+      } catch (err) {
+        // data lama tetap dipakai
+      }
+    }
+
+    function processMembers(data, isRefresh) {
       allMembers = data
         .sort((a, b) => (b.totalPoints - a.totalPoints) || (b.attendanceCount - a.attendanceCount))
         .map((m, idx) => ({
@@ -920,7 +974,14 @@
 
       renderPodium();
       renderList();
-      handleUrlParams();
+      if (!isRefresh) {
+        handleUrlParams();
+      } else if (activeModalMemberId) {
+        const openMember = allMembers.find(m => m.id === activeModalMemberId);
+        if (openMember && isMemberUnlocked(openMember)) {
+          renderUnlockedModalBody(openMember);
+        }
+      }
     }
 
     function handleUrlParams() {
@@ -1163,6 +1224,7 @@
     function openModal(memberId) {
       const m = allMembers.find(item => item.id === memberId);
       if (!m) return;
+      activeModalMemberId = m.id;
 
       if (!isMemberUnlocked(m)) {
         document.getElementById("modalContent").innerHTML = `
@@ -1204,6 +1266,7 @@
     }
 
     function closeProfileModal() {
+      activeModalMemberId = null;
       document.getElementById("profileModal").classList.remove("active");
     }
 

@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Poin — English Club SMKN 3 Pekanbaru</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --green: #10b981;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --grade-a: #10b981;
+      --grade-b: #3b82f6;
+      --grade-c: #eab308;
+      --grade-d: #f97316;
+      --grade-f: #ef4444;
+      --grade-none: #475569;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+    [hidden] { display: none !important; }
+    body { background: var(--bg); color: var(--text); line-height: 1.5; padding-bottom: 3rem; }
+    .container { max-width: 560px; margin: 0 auto; padding: 1.25rem 1rem; }
+
+    header { text-align: center; margin-bottom: 1.25rem; }
+    .badge-pill {
+      display: inline-block; background: rgba(59,130,246,.15); color: #60a5fa;
+      border: 1px solid rgba(59,130,246,.3); padding: .25rem .85rem; border-radius: 999px;
+      font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; margin-bottom: .4rem;
+    }
+    h1 { font-size: 1.45rem; font-weight: 800; letter-spacing: -.02em; }
+    header p { color: var(--muted); font-size: .88rem; margin-top: .2rem; }
+    h2 { font-size: 1rem; font-weight: 800; margin-bottom: .75rem; }
+
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 1.1rem; margin-bottom: 1rem; }
+    .muted { color: var(--muted); font-size: .84rem; margin-bottom: .75rem; }
+
+    .input {
+      width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text);
+      padding: .7rem .85rem; border-radius: 10px; font-size: .95rem; outline: none; margin-bottom: .75rem;
+    }
+    .input:focus { border-color: var(--primary); }
+    select.input { cursor: pointer; }
+    .field-label {
+      display: block; font-size: .74rem; font-weight: 700; color: var(--muted);
+      margin-bottom: .3rem; text-transform: uppercase; letter-spacing: .03em;
+    }
+
+    .btn { border: none; border-radius: 10px; padding: .7rem 1rem; font-size: .9rem; font-weight: 700; cursor: pointer; }
+    .btn:disabled { opacity: .55; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-secondary { background: #334155; color: var(--text); }
+    .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+    .row { display: flex; gap: .6rem; }
+    .row .input { margin-bottom: 0; flex: 1; min-width: 0; }
+    .row .btn { white-space: nowrap; }
+
+    .error-text { color: #f87171; font-size: .82rem; margin-top: .6rem; min-height: 1.1rem; }
+    .hint { color: var(--muted); font-size: .8rem; margin-bottom: .6rem; min-height: 1.1rem; }
+    .notice { border-radius: 12px; padding: .8rem .95rem; font-size: .84rem; margin-bottom: 1rem; }
+    .notice-warn { background: rgba(245,158,11,.14); border: 1px solid var(--amber); color: #fcd34d; }
+    .notice code { background: rgba(15,23,42,.7); padding: .05rem .35rem; border-radius: 5px; }
+
+    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+    .pill-ok {
+      font-size: .74rem; font-weight: 700; padding: .2rem .7rem; border-radius: 999px;
+      background: rgba(16,185,129,.15); color: #6ee7b7; border: 1px solid rgba(16,185,129,.4);
+    }
+
+    .scan-actions { margin-bottom: .75rem; }
+    .scan-actions .btn { width: 100%; }
+    .qr-reader { width: 100%; border-radius: 12px; overflow: hidden; background: #000; margin-bottom: .75rem; }
+
+    .member-head { display: flex; align-items: center; gap: .85rem; margin-bottom: .9rem; }
+    .grade-badge {
+      width: 46px; height: 46px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 1.2rem; color: #fff; flex-shrink: 0;
+    }
+    .grade-A { background: var(--grade-a); }
+    .grade-B { background: var(--grade-b); }
+    .grade-C { background: var(--grade-c); color: #0f172a; }
+    .grade-D { background: var(--grade-d); }
+    .grade-E, .grade-F { background: var(--grade-f); }
+    .grade-none { background: var(--grade-none); border: 1px solid #64748b; }
+    .member-name { font-weight: 800; font-size: 1.05rem; }
+    .member-sub { color: var(--muted); font-size: .8rem; }
+
+    .stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; margin-bottom: 1rem; }
+    .stat-box { background: var(--bg); border: 1px solid rgba(51,65,85,.6); border-radius: 10px; padding: .55rem .35rem; text-align: center; }
+    .stat-box strong { display: block; font-size: 1.05rem; font-weight: 800; }
+    .stat-box span { display: block; font-size: .66rem; color: var(--muted); margin-top: .1rem; }
+
+    .preview {
+      background: var(--bg); border: 1px dashed var(--border); border-radius: 10px;
+      padding: .65rem .8rem; font-size: .84rem; color: var(--muted); margin-bottom: .75rem;
+    }
+    .preview-active.pos { color: #6ee7b7; border-color: rgba(16,185,129,.5); }
+    .preview-active.neg { color: #fca5a5; border-color: rgba(239,68,68,.5); }
+
+    .result-banner { background: rgba(16,185,129,.12); border: 1px solid rgba(16,185,129,.5); border-radius: 12px; padding: .9rem; margin-bottom: .85rem; }
+    .result-title { font-weight: 800; color: #6ee7b7; font-size: .92rem; }
+    .result-big { font-weight: 800; font-size: 1.25rem; margin: .3rem 0 .15rem 0; }
+    .result-sub { color: var(--muted); font-size: .8rem; }
+
+    .recent-list { display: flex; flex-direction: column; gap: .45rem; }
+    .recent-item {
+      display: flex; justify-content: space-between; gap: .6rem; align-items: center;
+      background: var(--bg); border: 1px solid rgba(51,65,85,.6); border-radius: 9px; padding: .5rem .65rem; font-size: .82rem;
+    }
+    .recent-item-main { min-width: 0; }
+    .recent-item-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .recent-item-sub { color: var(--muted); font-size: .72rem; }
+    .recent-pts { font-weight: 800; white-space: nowrap; }
+    .recent-pts.pos { color: var(--green); }
+    .recent-pts.neg { color: var(--red); }
+
+    @media (max-width: 420px) {
+      .stat-row { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badge-pill">SMKN 3 Pekanbaru</div>
+      <h1>Admin Poin English Club</h1>
+      <p>Scan QR anggota, pilih aturan, simpan. Poin langsung masuk ke leaderboard.</p>
+    </header>
+
+    <div id="setupWarning" class="notice notice-warn" hidden>
+      ⚠️ <strong>API_URL belum diisi.</strong> Buka file <code>admin.html</code>, ganti nilai <code>API_URL</code>
+      dengan URL Web App Apps Script. Langkahnya ada di <code>SETUP.md</code>.
+    </div>
+
+    <section id="loginView" class="card">
+      <h2>Masuk Admin</h2>
+      <p class="muted">Masukkan token admin. Token ada di Apps Script (ADMIN_TOKEN).</p>
+      <form id="loginForm">
+        <input id="tokenInput" class="input" type="password" placeholder="Token admin" autocomplete="current-password" required>
+        <button id="loginBtn" class="btn btn-primary" type="submit" style="width:100%;">Masuk</button>
+      </form>
+      <div id="loginError" class="error-text"></div>
+    </section>
+
+    <section id="appView" hidden>
+      <div class="topbar">
+        <span class="pill-ok" id="connStatus">Terhubung</span>
+        <button id="logoutBtn" class="btn btn-ghost" type="button">Keluar</button>
+      </div>
+
+      <div class="card">
+        <h2>1. Scan QR / Cari Anggota</h2>
+        <div class="scan-actions">
+          <button id="scanBtn" class="btn btn-primary" type="button">📷 Scan QR</button>
+        </div>
+        <div id="qrReader" class="qr-reader" hidden></div>
+        <div id="scanStatus" class="hint"></div>
+        <form id="manualForm" class="row">
+          <input id="manualInput" class="input" type="text" placeholder="Atau ketik ID, mis. EC-001" autocomplete="off">
+          <button class="btn btn-secondary" type="submit">Cari</button>
+        </form>
+        <div id="lookupError" class="error-text"></div>
+      </div>
+
+      <div class="card" id="memberCard" hidden>
+        <div id="memberInfo"></div>
+
+        <div id="scoreForm">
+          <h2>2. Pilih Skor</h2>
+
+          <label class="field-label" for="meritSelect">Tambah poin (Merit)</label>
+          <select id="meritSelect" class="input"></select>
+
+          <label class="field-label" for="deductSelect">Kurangi poin (Pengurangan)</label>
+          <select id="deductSelect" class="input"></select>
+
+          <label class="field-label" for="noteInput">Catatan (opsional)</label>
+          <input id="noteInput" class="input" type="text" maxlength="200" placeholder="Contoh: sesi 5, game vocab">
+
+          <div id="previewLine" class="preview"></div>
+          <div class="row">
+            <button id="saveBtn" class="btn btn-primary" type="button" style="flex:1;">Simpan / Konfirmasi</button>
+            <button id="cancelBtn" class="btn btn-ghost" type="button">Batal</button>
+          </div>
+          <div id="saveError" class="error-text"></div>
+        </div>
+
+        <div id="resultBlock" hidden>
+          <div class="result-banner" id="resultBanner"></div>
+          <button id="nextBtn" class="btn btn-primary" type="button" style="width:100%;">Scan Anggota Lain</button>
+        </div>
+      </div>
+
+      <div class="card" id="recentCard" hidden>
+        <h2>Riwayat Sesi Ini</h2>
+        <div id="recentList" class="recent-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // ====== KONFIGURASI ======
+    // Tempel URL Web App Apps Script di sini (akhiri dengan /exec). Lihat SETUP.md.
+    const API_URL = "ISI_URL_WEB_APP_APPS_SCRIPT_DI_SINI";
+
+    const MIN_ATTENDANCE_SESSIONS = 21;
+    const TOKEN_KEY = "ec_admin_token";
+
+    let token = sessionStorage.getItem(TOKEN_KEY) || "";
+    let members = [];
+    let memberMap = {};
+    let allRules = [];
+    let meritRules = [];
+    let deductRules = [];
+    let currentMember = null;
+    let qrScanner = null;
+    let scanning = false;
+    let recentEntries = [];
+
+    function isApiConfigured() {
+      return /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/.test(API_URL);
+    }
+
+    function esc(str) {
+      return String(str === undefined || str === null ? "" : str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // ====== HITUNG GRADE (sama dengan Code.gs dan index.html) ======
+    function computeGrade(att, pts, attPts, bonusPts) {
+      const a = Number(att) || 0;
+      const p = Number(pts) || 0;
+      const ap = Number(attPts) || 0;
+      const bp = Number(bonusPts) || 0;
+
+      if (a === 0 && p === 0 && ap === 0 && bp === 0) return { grade: "-", label: "New" };
+      if (p >= 250 && a >= MIN_ATTENDANCE_SESSIONS) return { grade: "A", label: "Outstanding" };
+      if (p >= 250) return { grade: "B", label: "High Score (Attendance < 85%)" };
+      if (p >= 180) return { grade: "B", label: "Very Good" };
+      if (p >= 110) return { grade: "C", label: "Good / Active" };
+      if (p >= 50) return { grade: "D", label: "Needs Improvement" };
+      return { grade: "F", label: "At Risk" };
+    }
+
+    function gradeCssKey(grade) {
+      const g = String(grade || "-").trim().toUpperCase();
+      return ["A", "B", "C", "D", "E", "F"].includes(g) ? g : "none";
+    }
+
+    // ====== API ======
+    async function apiGet(params) {
+      const url = new URL(API_URL);
+      Object.keys(params).forEach(k => {
+        if (params[k] !== undefined && params[k] !== null) url.searchParams.set(k, params[k]);
+      });
+      const res = await fetch(url.toString(), { cache: "no-store", redirect: "follow" });
+      const text = await res.text();
+      let data;
+      try { data = JSON.parse(text); } catch (e) { throw new Error("Balasan server tidak valid. Cek URL Web App."); }
+      if (!data.ok) throw new Error(data.error || "Permintaan gagal.");
+      return data;
+    }
+
+    async function apiPost(payload) {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload),
+        redirect: "follow"
+      });
+      const text = await res.text();
+      let data;
+      try { data = JSON.parse(text); } catch (e) { throw new Error("Balasan server tidak valid. Cek URL Web App."); }
+      if (!data.ok) throw new Error(data.error || "Gagal menyimpan.");
+      return data;
+    }
+
+    // ====== LOGIN ======
+    async function connectWithToken(newToken) {
+      const [rulesRes, membersRes] = await Promise.all([
+        apiGet({ action: "rules", token: newToken }),
+        apiGet({ action: "members", token: newToken })
+      ]);
+      token = newToken;
+      sessionStorage.setItem(TOKEN_KEY, newToken);
+      allRules = rulesRes.rules || [];
+      members = membersRes.members || [];
+      memberMap = {};
+      members.forEach(m => { memberMap[String(m.id).toUpperCase()] = m; });
+      mergeRules();
+      renderRuleSelects();
+      showAppView();
+    }
+
+    function mergeRules() {
+      meritRules = allRules.filter(r => String(r.type).toLowerCase() === "merit");
+      deductRules = allRules.filter(r => String(r.type).toLowerCase() === "deduction");
+    }
+
+    async function onLoginSubmit(event) {
+      event.preventDefault();
+      const errEl = document.getElementById("loginError");
+      const btn = document.getElementById("loginBtn");
+      const input = document.getElementById("tokenInput");
+      errEl.textContent = "";
+      const t = input.value.trim();
+      if (!t) { errEl.textContent = "Token kosong."; return; }
+      btn.disabled = true;
+      btn.textContent = "Memeriksa...";
+      try {
+        await connectWithToken(t);
+        input.value = "";
+      } catch (err) {
+        errEl.textContent = err.message || "Gagal masuk.";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Masuk";
+      }
+    }
+
+    function logout() {
+      stopScan();
+      sessionStorage.removeItem(TOKEN_KEY);
+      token = "";
+      members = [];
+      memberMap = {};
+      currentMember = null;
+      document.getElementById("appView").hidden = true;
+      document.getElementById("loginView").hidden = false;
+      document.getElementById("loginError").textContent = "";
+      document.getElementById("memberCard").hidden = true;
+    }
+
+    function showAppView() {
+      document.getElementById("loginView").hidden = true;
+      document.getElementById("appView").hidden = false;
+      document.getElementById("lookupError").textContent = "";
+    }
+
+    // ====== DROPDOWN ATURAN ======
+    function optionList(list, placeholder, signNegative) {
+      const head = `<option value="">${placeholder}</option>`;
+      const items = list.map(r => {
+        const pts = Number(r.points) || 0;
+        const shown = (pts > 0 ? "+" : "") + pts;
+        return `<option value="${esc(r.id)}">${esc(r.label)} (${shown})</option>`;
+      }).join("");
+      return head + items;
+    }
+
+    function renderRuleSelects() {
+      const merit = document.getElementById("meritSelect");
+      const deduct = document.getElementById("deductSelect");
+      merit.innerHTML = optionList(meritRules, "— Pilih aturan merit —");
+      deduct.innerHTML = optionList(deductRules, "— Pilih pengurangan —");
+    }
+
+    // ====== CARI ANGGOTA ======
+    function extractMemberId(text) {
+      const s = String(text || "").trim();
+      const match = s.match(/EC-\d+/i);
+      return (match ? match[0] : s).toUpperCase();
+    }
+
+    function lookupMember(raw) {
+      const errEl = document.getElementById("lookupError");
+      errEl.textContent = "";
+      const id = extractMemberId(raw);
+      if (!id) { errEl.textContent = "ID kosong. Scan ulang atau ketik ID."; return; }
+      const m = memberMap[id];
+      if (!m) { errEl.textContent = "Anggota " + id + " tidak ditemukan."; return; }
+      currentMember = m;
+      document.getElementById("manualInput").value = "";
+      openMemberCard(m);
+    }
+
+    function onManualSubmit(event) {
+      event.preventDefault();
+      lookupMember(document.getElementById("manualInput").value);
+    }
+
+    // ====== KARTU ANGGOTA ======
+    function renderMemberInfo(m) {
+      const g = computeGrade(m.totalAttendance, m.totalPoints, m.attendancePoints, m.bonusPoints);
+      const key = gradeCssKey(g.grade);
+      document.getElementById("memberInfo").innerHTML = `
+        <div class="member-head">
+          <div class="grade-badge grade-${key}">${esc(g.grade)}</div>
+          <div>
+            <div class="member-name">${esc(m.name)}</div>
+            <div class="member-sub">${esc(m.id)} • ${esc(m.className)}</div>
+            <div class="member-sub">${esc(g.label)}</div>
+          </div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-box"><strong>${m.totalPoints}</strong><span>Total Poin</span></div>
+          <div class="stat-box"><strong>${m.totalAttendance}/24</strong><span>Kehadiran</span></div>
+          <div class="stat-box"><strong>${m.attendancePoints}</strong><span>Poin Hadir</span></div>
+          <div class="stat-box"><strong>${m.bonusPoints}</strong><span>Poin Aktivitas</span></div>
+        </div>`;
+    }
+
+    function openMemberCard(m) {
+      renderMemberInfo(m);
+      document.getElementById("meritSelect").value = "";
+      document.getElementById("deductSelect").value = "";
+      document.getElementById("noteInput").value = "";
+      document.getElementById("saveError").textContent = "";
+      document.getElementById("scoreForm").hidden = false;
+      document.getElementById("resultBlock").hidden = true;
+      updatePreview();
+      const card = document.getElementById("memberCard");
+      card.hidden = false;
+      if (card.scrollIntoView) card.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function selectedRule() {
+      const meritId = document.getElementById("meritSelect").value;
+      const deductId = document.getElementById("deductSelect").value;
+      if (meritId) return meritRules.filter(r => r.id === meritId)[0] || null;
+      if (deductId) return deductRules.filter(r => r.id === deductId)[0] || null;
+      return null;
+    }
+
+    function previewNewState(m, rule) {
+      const isAttendance = String(rule.category).toLowerCase() === "attendance";
+      let att = Number(m.totalAttendance) || 0;
+      let attPts = Number(m.attendancePoints) || 0;
+      let bonus = Number(m.bonusPoints) || 0;
+      if (isAttendance) {
+        att += 1;
+        attPts += rule.points;
+      } else {
+        bonus += rule.points;
+      }
+      const total = Math.max(0, attPts + bonus);
+      const gradeInfo = computeGrade(att, total, attPts, bonus);
+      return { att, attPts, bonus, total, grade: gradeInfo.grade };
+    }
+
+    function updatePreview() {
+      const el = document.getElementById("previewLine");
+      const m = currentMember;
+      const rule = selectedRule();
+      if (!m) { el.textContent = ""; el.className = "preview"; return; }
+      if (!rule) {
+        el.textContent = "Pilih satu aturan merit atau pengurangan.";
+        el.className = "preview";
+        return;
+      }
+      const beforePts = Number(m.totalPoints) || 0;
+      const before = computeGrade(m.totalAttendance, beforePts, m.attendancePoints, m.bonusPoints);
+      const after = previewNewState(m, rule);
+      const ptsLine = beforePts === after.total
+        ? `Total tetap ${after.total} poin`
+        : `Total ${beforePts} → ${after.total} poin`;
+      const gradeLine = before.grade === after.grade
+        ? `Grade ${after.grade}`
+        : `Grade ${before.grade} → ${after.grade}`;
+      const sign = rule.points > 0 ? "+" : "";
+      el.textContent = `${rule.label} (${sign}${rule.points}) • ${ptsLine} • ${gradeLine}`;
+      el.className = "preview preview-active " + (rule.points > 0 ? "pos" : "neg");
+    }
+
+    function onRuleChange(which) {
+      if (which === "merit" && document.getElementById("meritSelect").value) {
+        document.getElementById("deductSelect").value = "";
+      }
+      if (which === "deduct" && document.getElementById("deductSelect").value) {
+        document.getElementById("meritSelect").value = "";
+      }
+      updatePreview();
+    }
+
+    function cancelMember() {
+      currentMember = null;
+      document.getElementById("memberCard").hidden = true;
+      document.getElementById("lookupError").textContent = "";
+    }
+
+    // ====== SIMPAN ======
+    async function saveScore() {
+      if (!currentMember) return;
+      const errEl = document.getElementById("saveError");
+      errEl.textContent = "";
+      const rule = selectedRule();
+      if (!rule) { errEl.textContent = "Pilih satu aturan dulu."; return; }
+
+      const btn = document.getElementById("saveBtn");
+      btn.disabled = true;
+      btn.textContent = "Menyimpan...";
+      try {
+        const data = await apiPost({
+          action: "addScore",
+          token: token,
+          memberId: currentMember.id,
+          ruleId: rule.id,
+          note: document.getElementById("noteInput").value.trim()
+        });
+        const updated = data.member;
+        const key = String(updated.id).toUpperCase();
+        memberMap[key] = updated;
+        currentMember = updated;
+        renderMemberInfo(updated);
+        showResult(data, rule);
+        addRecent(data.entry, updated.name);
+      } catch (err) {
+        errEl.textContent = err.message || "Gagal menyimpan. Coba lagi.";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Simpan / Konfirmasi";
+      }
+    }
+
+    function showResult(data, rule) {
+      const m = data.member;
+      const g = computeGrade(m.totalAttendance, m.totalPoints, m.attendancePoints, m.bonusPoints);
+      const sign = rule.points > 0 ? "+" : "";
+      document.getElementById("resultBanner").innerHTML = `
+        <div class="result-title">✅ Tersimpan: ${esc(rule.label)} (${sign}${rule.points})</div>
+        <div class="result-sub">${esc(m.name)} • ${esc(m.id)}</div>
+        <div class="result-big">${data.totalBefore} → ${m.totalPoints} Poin</div>
+        <div class="result-sub">Grade ${esc(g.grade)} — ${esc(g.label)} • Kehadiran ${m.totalAttendance}/24 • Poin hadir ${m.attendancePoints} • Poin aktivitas ${m.bonusPoints}</div>`;
+      document.getElementById("scoreForm").hidden = true;
+      document.getElementById("resultBlock").hidden = false;
+    }
+
+    function addRecent(entry, memberName) {
+      recentEntries.unshift({
+        timestamp: (entry && entry.timestamp) || "",
+        memberName: memberName || (entry && entry.memberName) || "",
+        label: (entry && entry.label) || "",
+        points: Number((entry && entry.points) || 0)
+      });
+      if (recentEntries.length > 10) recentEntries = recentEntries.slice(0, 10);
+      renderRecent();
+    }
+
+    function renderRecent() {
+      const card = document.getElementById("recentCard");
+      const list = document.getElementById("recentList");
+      if (!recentEntries.length) { card.hidden = true; return; }
+      card.hidden = false;
+      list.innerHTML = recentEntries.map(e => {
+        const sign = e.points > 0 ? "+" : "";
+        const cls = e.points > 0 ? "pos" : "neg";
+        return `
+          <div class="recent-item">
+            <div class="recent-item-main">
+              <div class="recent-item-name">${esc(e.memberName)}</div>
+              <div class="recent-item-sub">${esc(e.label)} • ${esc(e.timestamp)}</div>
+            </div>
+            <div class="recent-pts ${cls}">${sign}${e.points}</div>
+          </div>`;
+      }).join("");
+    }
+
+    // ====== SCAN QR ======
+    function loadQrLibrary() {
+      if (window.Html5Qrcode) return Promise.resolve();
+      return new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = "https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js";
+        s.async = true;
+        s.onload = () => window.Html5Qrcode ? resolve() : reject(new Error("Library QR tidak tersedia."));
+        s.onerror = () => reject(new Error("Gagal memuat library QR."));
+        document.head.appendChild(s);
+      });
+    }
+
+    function onQrDecoded(decodedText) {
+      const id = extractMemberId(decodedText);
+      stopScan();
+      if (!memberMap[id]) {
+        document.getElementById("lookupError").textContent = "QR berisi " + id + ", tapi anggota tidak ditemukan.";
+        return;
+      }
+      lookupMember(id);
+    }
+
+    async function stopScan() {
+      const btn = document.getElementById("scanBtn");
+      const readerEl = document.getElementById("qrReader");
+      if (qrScanner) {
+        try { await qrScanner.stop(); } catch (e) {}
+        try { await qrScanner.clear(); } catch (e) {}
+        qrScanner = null;
+      }
+      scanning = false;
+      if (readerEl) { readerEl.hidden = true; readerEl.innerHTML = ""; }
+      if (btn) btn.textContent = "📷 Scan QR";
+      const statusEl = document.getElementById("scanStatus");
+      if (statusEl) statusEl.textContent = "";
+    }
+
+    async function startScan() {
+      if (scanning) { await stopScan(); return; }
+      const statusEl = document.getElementById("scanStatus");
+      const btn = document.getElementById("scanBtn");
+      const readerEl = document.getElementById("qrReader");
+      btn.disabled = true;
+      statusEl.textContent = "Menyiapkan kamera...";
+      try {
+        await loadQrLibrary();
+        readerEl.hidden = false;
+        readerEl.innerHTML = "";
+        qrScanner = new Html5Qrcode("qrReader");
+        await qrScanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          (decodedText) => onQrDecoded(decodedText),
+          () => {}
+        );
+        scanning = true;
+        btn.textContent = "⏹ Stop Kamera";
+        statusEl.textContent = "Arahkan kamera ke QR anggota.";
+      } catch (err) {
+        if (qrScanner) { try { await qrScanner.clear(); } catch (e) {} qrScanner = null; }
+        scanning = false;
+        readerEl.hidden = true;
+        readerEl.innerHTML = "";
+        btn.textContent = "📷 Scan QR";
+        statusEl.textContent = "Kamera tidak bisa dipakai. Pastikan izin kamera aktif dan halaman dibuka lewat HTTPS. Kamu tetap bisa ketik ID manual.";
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // ====== INISIALISASI ======
+    function setupListeners() {
+      document.getElementById("loginForm").addEventListener("submit", onLoginSubmit);
+      document.getElementById("manualForm").addEventListener("submit", onManualSubmit);
+      document.getElementById("scanBtn").addEventListener("click", startScan);
+      document.getElementById("meritSelect").addEventListener("change", () => onRuleChange("merit"));
+      document.getElementById("deductSelect").addEventListener("change", () => onRuleChange("deduct"));
+      document.getElementById("saveBtn").addEventListener("click", saveScore);
+      document.getElementById("cancelBtn").addEventListener("click", cancelMember);
+      document.getElementById("nextBtn").addEventListener("click", cancelMember);
+      document.getElementById("logoutBtn").addEventListener("click", logout);
+    }
+
+    async function init() {
+      if (!isApiConfigured()) {
+        document.getElementById("setupWarning").hidden = false;
+        document.getElementById("loginView").hidden = true;
+        return;
+      }
+      setupListeners();
+      if (token) {
+        try {
+          await connectWithToken(token);
+        } catch (err) {
+          sessionStorage.removeItem(TOKEN_KEY);
+          token = "";
+        }
+      }
+    }
+
+    document.addEventListener("DOMContentLoaded", init);
+  </script>
+</body>
+</html>
